@@ -15,10 +15,6 @@ final class UITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(22); shot("4 later still in the background")
         XCUIDevice.shared.orientation = .portrait; app.activate()
         XCTAssertTrue(waitFor(card, "Runes for Singed", 25)); sleep(1); shot("5 all picks known")
-    }
-    func testLandscape() {
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let app = XCUIApplication(); app.launchEnvironment["SCENES"] = ProcessInfo.processInfo.environment["SCENES"]!; app.launch()
-        XCTAssertTrue(app.webViews.staticTexts["Suggested bans"].waitForExistence(timeout: 20)); shot("6 landscape"); app.buttons["More"].tap(); sleep(1); shot("7 menu"); XCUIDevice.shared.orientation = .portrait
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(2); shot("6 landscape"); app.buttons["More"].tap(); sleep(1); shot("7 menu"); XCUIDevice.shared.orientation = .portrait
     }
 }

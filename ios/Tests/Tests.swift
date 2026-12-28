@@ -1,6 +1,7 @@
 import CoreVideo
 import ImageIO
 import Network
+import WebKit
 import XCTest
 @testable import DraftHelper
 
@@ -72,6 +73,18 @@ final class Tests: XCTestCase {
         let f = frame("step1.jpg"), d = Wire.pack(f), s = Wire.size(d.prefix(Wire.head))
         XCTAssertEqual(s?.0, f.width); XCTAssertEqual(s?.1, f.height); XCTAssertEqual(d.count, Wire.head + f.rgb.count)
         XCTAssertNil(Wire.size(Data(repeating: 0, count: 12)))
+    }
+
+    func testPageLoads() {
+        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(Site(), forURLScheme: Site.scheme)
+        c.userContentController.addUserScript(WKUserScript(source: "window.errs=[];addEventListener('error',e=>errs.push(String(e.message||(e.target&&(e.target.src||e.target.href)))),true);addEventListener('unhandledrejection',e=>errs.push(String(e.reason)))", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: c); w.load(URLRequest(url: Site.start)); let t = Date(); var ok = false, last = ""
+        while !ok, Date().timeIntervalSince(t) < 60 {
+            let e = expectation(description: "state")
+            w.evaluateJavaScript("JSON.stringify([location.href,document.readyState,document.styleSheets.length,(document.querySelector('#tips')||{}).innerText?.slice(0,60),window.errs])") { v, x in last = (v as? String) ?? "\(String(describing: x))"; ok = last.contains("Suggested bans"); e.fulfill() }
+            wait(for: [e], timeout: 30); if !ok { RunLoop.main.run(until: Date() + 0.5) }
+        }
+        print("RESULT page \(ok ? "ready" : "NOT ready") after \(Int(Date().timeIntervalSince(t) * 1000)) ms \(last)"); XCTAssertTrue(ok)
     }
 
     func testCards() {

@@ -111,8 +111,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         DispatchQueue.main.async { [self] in
             last = Date(); frames += 1
             if saved.bool(forKey: "keep"), last.timeIntervalSince(lastSave) > 4 { lastSave = last; save(f) }
-            // With nothing to read, such as during a match, look every two seconds instead of twice a second.
-            guard !busy, quiet < 40 || frames % 4 == 0 else { return }
+            // With nothing to read, such as during a match, look every four seconds instead of twice a second.
+            guard !busy, quiet < 40 || frames % 8 == 0 else { return }
             busy = true
             let r = reader!
             work.async { let look = r.look(f); DispatchQueue.main.async { self.busy = false; self.quiet = look.count > 0 ? 0 : self.quiet + 1; self.use(look) } }
