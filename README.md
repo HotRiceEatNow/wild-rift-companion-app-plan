@@ -70,10 +70,14 @@ node tools/live-test.js
 ```
 
 ```bash
+node tools/app-page-test.js
+```
+
+```bash
 mkdir -p screenshots && node tools/ui-test.js site screenshots
 ```
 
-The last one needs Playwright with Chromium. The app's own tests run on GitHub.
+The last two need Playwright with Chromium. The app's own tests run on GitHub.
 
 ## Refresh the data
 
