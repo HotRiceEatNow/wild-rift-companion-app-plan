@@ -1,0 +1,22 @@
+name: iPhone app
+on:
+  push:
+    branches: [ios-app]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 12
+    steps:
+      - run: |
+          mkdir out; xcodebuild -version | tee out/versions.txt; sw_vers >> out/versions.txt
+          xcrun simctl list runtimes >> out/versions.txt; xcrun simctl list devices available >> out/versions.txt; which xcodegen >> out/versions.txt || true
+          S=$(xcrun --sdk iphoneos --show-sdk-path)
+          ls $S/System/Library/Frameworks/ScreenCaptureKit.framework/Headers >> out/versions.txt
+          cp -R $S/System/Library/Frameworks/ScreenCaptureKit.framework/Headers out/sck
+          cp $S/System/Library/Frameworks/AVKit.framework/Headers/AVPictureInPictureController*.h out/
+          cp $S/System/Library/Frameworks/ReplayKit.framework/Headers/RPBroadcast*.h out/
+          find $S/System/Library/Frameworks/ScreenCaptureKit.framework -name '*.swiftinterface' -path '*arm64*' | head -1 | xargs -I{} cp {} out/sck.swiftinterface || true
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: out }
