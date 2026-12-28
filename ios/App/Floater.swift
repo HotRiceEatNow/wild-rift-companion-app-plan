@@ -58,6 +58,9 @@ final class Floater: UIView, AVPictureInPictureControllerDelegate, AVPictureInPi
             let r = screen.sampleBufferRenderer
             if r.status == .failed || r.requiresFlushToResumeDecoding { r.flush() }
             r.enqueue(sample)
+            #if SELFTEST
+            accessibilityValue = "status \(r.status.rawValue) flush \(r.requiresFlushToResumeDecoding) ready \(r.isReadyForMoreMediaData) error \(String(describing: r.error)) floating \(floating)"
+            #endif
         } else {
             if screen.status == .failed || screen.requiresFlushToResumeDecoding { screen.flush() }
             screen.enqueue(sample)

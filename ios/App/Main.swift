@@ -92,6 +92,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     }
     private func toggle() {
         #if SELFTEST
+        if let f = SelfTest.shared, SelfTest.plain { f.startPlain(in: view); return }
         if let f = SelfTest.shared { floater.float(); f.start(); return }
         #endif
         let stop = reading

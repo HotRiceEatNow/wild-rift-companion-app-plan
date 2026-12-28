@@ -1,9 +1,9 @@
 name: iPhone app on iOS 26
 on:
   push:
-    branches: [ios-app]
+    branches: [ios-app, ios-tests]
     paths: ['ios/**', 'site/**', '.github/workflows/ios26.yml']
-concurrency: { group: ios26, cancel-in-progress: true }
+concurrency: { group: 'ios26-${{ github.ref }}', cancel-in-progress: true }
 permissions:
   contents: write        # test pictures go to a private draft release
 env:
@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
-      - run: xcodebuild -version; cp ios/Tests/fixture-counters.json site/counters.json
+      - run: ls -d /Applications/Xcode*; xcodebuild -version; cp ios/Tests/fixture-counters.json site/counters.json
       - name: Make the project, without the debugger (attaching it is slow here and timed out)
         run: |
           cd ios
