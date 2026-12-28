@@ -14,8 +14,8 @@ targets:
     type: application
     platform: iOS
     sources: [App, Shared, { path: ../site, type: folder, buildPhase: resources }]
-    dependencies: [{ target: Capture }, { sdk: ScreenCaptureKit.framework, weak: true }]
-    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.drafthelper.wr, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    dependencies: [{ target: Capture }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.drafthelper.wr, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -weak_framework ScreenCaptureKit" } }
     info:
       path: App/Info.plist
       properties:

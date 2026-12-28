@@ -1,6 +1,8 @@
 import ImageIO
-import ScreenCaptureKit
 import UIKit
+#if canImport(ScreenCaptureKit)            // missing from the simulator
+import ScreenCaptureKit
+#endif
 
 /// Reads the screen from inside the app. Needs iOS 27; before that the recording add-on does it.
 class Grab: NSObject {
@@ -9,11 +11,14 @@ class Grab: NSObject {
     func start(from: UIViewController) {}
     func stop() {}
     static func make() -> Grab? {
+        #if canImport(ScreenCaptureKit)
         if #available(iOS 27.0, *) { return ScreenGrab() }
+        #endif
         return nil
     }
 }
 
+#if canImport(ScreenCaptureKit)
 @available(iOS 27.0, *)
 final class ScreenGrab: Grab, SCContentSharingPickerObserver, SCStreamOutput, SCStreamDelegate {
     private var stream: SCStream?, next = CFAbsoluteTimeGetCurrent(), unread = 0
@@ -60,3 +65,4 @@ final class ScreenGrab: Grab, SCContentSharingPickerObserver, SCStreamOutput, SC
         if unread == 20 { NSLog("Unreadable screen format %u", CVPixelBufferGetPixelFormatType(image)) }
     }
 }
+#endif
