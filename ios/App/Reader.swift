@@ -276,8 +276,7 @@ extension Frame {
     /// Any picture as a frame: the icon sheet at full size, or a screenshot at the size the recorder would give.
     init?(_ image: CGImage, longSide: Int? = nil) {
         let k = longSide.map { min(1, Double($0) / Double(max(image.width, image.height))) } ?? 1, w = Int(Double(image.width) * k), h = Int(Double(image.height) * k)
-        var px = [UInt8](repeating: 0, count: w * h * 4)
-        guard w > 16, h > 16, let c = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        guard w > 16, h > 16, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         c.interpolationQuality = .high; c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         guard let data = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         var rgb = [UInt8](repeating: 0, count: w * h * 3)

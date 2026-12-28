@@ -10,8 +10,9 @@ Something like Porofessor for Wild Rift, for one person's own use on iPhone and 
 ## What shaped it
 
 - No public Riot API for Wild Rift was found, so other players' ranks and history can't be shown.
-- iOS doesn't let an app draw over a game, so this is a web page that you tap picks into.
-- Riot's third-party policy objects to tools that reveal hidden information, act for the player or draw conclusions during gameplay. Only search excerpts of it were read, and no rule specific to Wild Rift was found. The page never touches the game and is meant for the draft only.
+- iOS doesn't let an app draw over a game, but it does let one float video. The iPhone and iPad app draws its suggestions as video frames in that window.
+- Tapping in nine champions during a live draft is too slow, so the app reads them from the screen. The web page stays for looking things up and fixing mistakes.
+- Riot's third-party policy objects to tools that reveal hidden information, act for the player or draw conclusions during gameplay. Only search excerpts of it were read, and no rule specific to Wild Rift was found. Neither the page nor the app touches the game. The app reads only what is on screen, and is meant for the draft only.
 
 ## Data
 
@@ -38,8 +39,18 @@ Limits of the current data (collected 28 December 2026):
 
 Version 2 is built and passes its tests in Chromium. It opens in the ban phase, has search over every champion and a lookup sidebar. It hasn't been tested on a real iPhone or iPad.
 
+## Reading the screen
+
+1. Slide a small window over the left and right 30% of the screen at ten sizes and keep places that look like some champion.
+2. Compare the fine detail of each with all 144 icons. A match needs a score of at least 0.6 and a clear lead over the next champion.
+3. Keep those that form a column at one size, then scan that column closely. Later frames only scan the known columns.
+4. A champion counts after two frames, and is dropped if it disappears for four while the rest of its column is still visible.
+
+**Not known yet:** what champion select really looks like to this reader. It has only been tested on generated screens, which assume square or round champion icons in a column on each side, with your team on the left. If the game shows splash art instead, the reader needs different pictures to compare with. Bans aren't read.
+
 ## Possible next steps
 
-1. Use it in real drafts, then adjust the weights.
-2. Refresh the data weekly. The page can't fetch it itself.
-3. Test a Back Tap shortcut (Take Screenshot, Extract Text from Image, Show Result) in a practice game. If the result appears over the game and champion names are readable, picks could fill in without tapping.
+1. Test with real screenshots of champion select from an iPhone and an iPad, and fix what they show.
+2. Try the floating window and screen reading on a real device.
+3. Read bans.
+4. Refresh the data weekly. Neither the page nor the app fetches it.

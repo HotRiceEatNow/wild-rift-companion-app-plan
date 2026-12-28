@@ -18,6 +18,29 @@ The plan and the reasons behind it are in [docs/PLAN.md](docs/PLAN.md).
 | `tools/test.js` | Scoring and data checks |
 | `tools/ui-test.js` | Runs a full draft at seven iPhone and iPad sizes |
 
+## iPhone and iPad app
+
+The app in `ios/` fills in the draft by itself. It reads the screen during champion select, recognises the champions from their portraits, and shows counters in a small window that floats over the game. Everything happens on the device: the screen is never sent anywhere, and the app doesn't touch the game.
+
+- **iOS 27 and later:** the app reads the screen directly.
+- **iOS 16 to 26:** a screen recording add-on passes two small frames a second to the app.
+
+GitHub builds it on every push to the `ios-app` branch. To get a copy to install, build the counters (see below), then run:
+
+```bash
+sh tools/ipa.sh
+```
+
+`DraftHelper.ipa` isn't signed, so a tool such as [Sideloadly](https://sideloadly.io) has to sign it with your own Apple account. With a Mac, you can instead run `xcodegen` in `ios/` and open the project in Xcode.
+
+| File | What it does |
+| --- | --- |
+| `ios/App/Reader.swift` | Finds and recognises portraits. It works out the column positions itself |
+| `ios/App/Grab.swift`, `ios/Capture/` | Get the screen on iOS 27 and on older versions |
+| `ios/App/Floater.swift` | Draws the floating window |
+| `site/live.js` | Turns what was read into a draft and into the window's text |
+| `ios/Tests/scenes/` | Generated draft screens used by the tests. They are not real screenshots |
+
 ## Set up
 
 The page needs `site/counters.json`, which this command creates in about two minutes:
@@ -43,10 +66,14 @@ node tools/test.js
 ```
 
 ```bash
+node tools/live-test.js
+```
+
+```bash
 mkdir -p screenshots && node tools/ui-test.js site screenshots
 ```
 
-The second one needs Playwright with Chromium.
+The last one needs Playwright with Chromium. The app's own tests run on GitHub.
 
 ## Refresh the data
 

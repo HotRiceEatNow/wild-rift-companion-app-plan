@@ -54,7 +54,7 @@ final class ScreenGrab: Grab, SCContentSharingPickerObserver, SCStreamOutput, SC
         let info = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]])?.first ?? [:]
         let turn = (info[.videoOrientation] as? NSNumber).flatMap { CGImagePropertyOrientation(rawValue: $0.uint32Value) } ?? .up
         let scale = (info[.scaleFactor] as? NSNumber)?.doubleValue ?? 1
-        let part = (info[.contentRect] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }?.applying(CGAffineTransform(scaleX: scale, y: scale))
+        let part = (info[.contentRect] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }?.applying(CGAffineTransform(scaleX: scale, y: scale))
         if let f = Frame(image, turn, content: part) { unread = 0; onFrame?(f); return }
         unread += 1
         if unread == 20 { NSLog("Unreadable screen format %u", CVPixelBufferGetPixelFormatType(image)) }

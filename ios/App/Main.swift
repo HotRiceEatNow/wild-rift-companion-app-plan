@@ -81,9 +81,9 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     // MARK: Start and stop
 
     private var reading: Bool { Date().timeIntervalSince(last) < 5 }
-    private var title = "" { didSet { if title != oldValue { start.configuration?.title = title } } }
+    private var action = "" { didSet { if action != oldValue { start.configuration?.title = action } } }
     private func refresh() {
-        title = reading ? "Stop" : "Start reading"
+        action = reading ? "Stop" : "Start reading"
         let n = (try? JSONSerialization.jsonObject(with: Data(brain.draft.utf8)) as? [String: Any]).map { d in ((d["enemy"] as? [Any])?.count ?? 0) + ((d["ally"] as? [Any])?.count ?? 0) + (d["me"] is String ? 1 : 0) } ?? 0
         if !floater.supported { status.text = "This device can’t show a floating window, so keep this app open to see suggestions." }
         else if !reading { status.text = "Choose your lane below, tap Start, then open Wild Rift." }

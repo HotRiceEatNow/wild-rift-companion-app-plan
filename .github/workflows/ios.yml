@@ -4,6 +4,7 @@ on:
     branches: [ios-app]
     paths: ['ios/**', 'site/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+concurrency: { group: ios, cancel-in-progress: true }
 permissions:
   contents: write        # results go to private draft releases
 env:
@@ -21,6 +22,7 @@ jobs:
           cd ios && set -o pipefail && xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning: [^M]|BUILD|\*\*' | sort -u | head -60
       - name: Pack
         run: |
+          otool -l ios/build/Build/Products/Release-iphoneos/DraftHelper.app/DraftHelper | grep -A2 LC_LOAD_WEAK_DYLIB | grep name
           mkdir -p out/Payload && cp -R ios/build/Build/Products/Release-iphoneos/DraftHelper.app out/Payload/
           cd out && ls Payload/DraftHelper.app Payload/DraftHelper.app/PlugIns Payload/DraftHelper.app/site && zip -qry DraftHelper.ipa Payload && ls -la DraftHelper.ipa
           for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="iPhone app build")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done

@@ -67,7 +67,7 @@ final class Floater: UIView, AVPictureInPictureControllerDelegate, AVPictureInPi
     private func draw(_ c: Card) -> CVPixelBuffer? {
         let w = Int(Self.size.width), h = Int(Self.size.height)
         var made: CVPixelBuffer?
-        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary, &made)
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](), kCVPixelBufferCGBitmapContextCompatibilityKey as String: true] as [String: Any] as CFDictionary, &made)
         guard let b = made else { return nil }
         CVPixelBufferLockBaseAddress(b, []); defer { CVPixelBufferUnlockBaseAddress(b, []) }
         guard let g = CGContext(data: CVPixelBufferGetBaseAddress(b), width: w, height: h, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b), space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
