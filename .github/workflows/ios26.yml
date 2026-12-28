@@ -10,6 +10,12 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone26, device: 'iPhone 17', only: '' }
+          - { name: tablet26, device: 'iPad mini \(A17 Pro\)', only: '-only-testing:UITests' }
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -20,14 +26,14 @@ jobs:
         run: |
           cd ios && set -o pipefail
           export TEST_RUNNER_SCENES="$PWD/Tests/scenes"
-          D=$(xcrun simctl list devices available | grep -oE 'iPhone 1[67]( Pro)? \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl list devices available | grep "$D"
-          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination "platform=iOS Simulator,id=$D" -derivedDataPath build -resultBundlePath out.xcresult \
+          D=$(xcrun simctl list devices available | grep -oE '${{ matrix.device }} \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl list devices available | grep "$D"
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination "platform=iOS Simulator,id=$D" -derivedDataPath build -resultBundlePath out.xcresult ${{ matrix.only }} \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O test | grep -E 'error|RESULT|SCREEN|Test Case|Failing|TEST|\*\*|Assert|PIP' | head -80
       - name: Pictures
         if: always()
         run: |
           cd ios && xcrun xcresulttool export attachments --path out.xcresult --output-path shots || true
           (cd shots && python3 -c "import json,os;[os.rename(a['exportedFileName'],a['suggestedHumanReadableName'].split('_')[0].replace(' ','-')+'.png') for t in json.load(open('manifest.json')) for a in t['attachments'] if a['exportedFileName'].endswith('.png')]"; ls)
-          zip -qr shots-26.zip shots
-          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="iPhone app test 26")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
-          gh release create "test-26-$GITHUB_RUN_ID" --draft --title 'iPhone app test 26' --notes 'Test pictures.' shots-26.zip
+          zip -qr shots-${{ matrix.name }}.zip shots
+          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="iPhone app test ${{ matrix.name }}")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
+          gh release create "test-${{ matrix.name }}-$GITHUB_RUN_ID" --draft --title 'iPhone app test ${{ matrix.name }}' --notes 'Test pictures.' shots-${{ matrix.name }}.zip
