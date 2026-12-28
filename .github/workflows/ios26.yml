@@ -21,7 +21,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
-      - run: xcodebuild -version; cp ios/Tests/fixture-counters.json site/counters.json && cd ios && sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml && grep debugEnabled project.yml && xcodegen generate
+      - run: xcodebuild -version; cp ios/Tests/fixture-counters.json site/counters.json
+      - name: Make the project, without the debugger (attaching it is slow here and timed out)
+        run: |
+          cd ios
+          sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml
+          grep debugEnabled project.yml
+          xcodegen generate
       - name: Test
         run: |
           cd ios && set -o pipefail
