@@ -4,6 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const DATA_DATE = '26 December 2026', PC_DATE = '28 December 2026';
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const MAX = { bans: 10, enemy: 5, ally: 4, me: 1 }, STALE = 40 * 60e3;
+const phone = window.webkit?.messageHandlers?.draft;           // set when running inside the iPhone and iPad app
 const blank = () => ({ enemy: [], ally: [], bans: [], me: null });
 let R = {}, ready = false, undo = [], find = '', lookq = '', open = null, side = false, browse = false, editing = null;
 let S = { ...blank(), ...ls.get('draft', {}) }, ui = { lane: 'top', to: 'bans', poolOnly: false, az: false, ...ls.get('ui', {}) };
@@ -11,6 +12,8 @@ if (!['draft', 'rune', 'note'].includes(ui.tab)) ui.tab = 'draft';
 if (!(ui.to in MAX)) ui.to = 'bans';
 // A draft left over from an earlier game starts fresh in the ban phase. Undo brings it back.
 if (!ui.at || Date.now() - ui.at > STALE) { if (S.enemy.length + S.ally.length + S.bans.length || S.me) undo.push(JSON.stringify(S)); S = blank(); ui.to = 'bans'; ui.tab = 'draft'; }
+// The app fills picks in from the screen, so a restart keeps only bans tapped for a draft that isn't finished.
+else if (phone) { S = { ...blank(), bans: S.enemy.length + S.ally.length + (S.me ? 1 : 0) < 9 ? S.bans : [] }; ui.to = S.bans.length < MAX.bans ? 'bans' : 'enemy'; ui.tab = 'draft'; }
 
 /* Notes and pool: shown from a local copy at once, saved to the artifact's database when it answers. */
 const store = { docs: { notes: {}, pool: {} }, wait: ls.get('wait', {}), db: null, state: 'connecting' };
@@ -52,7 +55,6 @@ const store = { docs: { notes: {}, pool: {} }, wait: ls.get('wait', {}), db: nul
   connect().catch(() => { store.state = 'local'; if (ready) draw(); });
 }
 /* Inside the iPhone app, picks read from the screen arrive here and changes made by hand go back. */
-const phone = window.webkit?.messageHandlers?.draft;
 let told = '';
 if (phone && window.appSaved && !ls.get('copy', null)) Object.assign(store.docs, window.appSaved);
 const tell = user => { const m = JSON.stringify({ S, lane: ui.lane, poolOnly: ui.poolOnly, notes: notes(), pool: [...pool()], docs: store.docs, user }); if (m !== told) { told = m; phone.postMessage(m); } };
