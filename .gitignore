@@ -1,0 +1,7 @@
+.cache/
+__pycache__/
+*.pyc
+node_modules/
+screenshots/
+.env*
+.DS_Store
