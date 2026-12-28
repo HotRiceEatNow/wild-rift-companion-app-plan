@@ -3,7 +3,7 @@
 const LANES = ['top', 'jungle', 'mid', 'adc', 'support'];
 const LANE_NAME = { top: 'Baron', jungle: 'Jungle', mid: 'Mid', adc: 'Dragon', support: 'Support' };
 const plain = s => s.toLowerCase().normalize('NFC');
-let C = {}, base = {};
+let C = {}, base = {}, PC = {};
 
 function load(list) {
   C = Object.fromEntries(list.map(c => [c.id, c]));
@@ -47,41 +47,96 @@ function matchup(a, la, b, lb) {
   return la && lb && la !== lb ? v / 2 : v;
 }
 
+// Counter data from PC League: PC[lane][champion][opponent] = [champion's win rate, games].
+function loadCounters(rows) {
+  PC = {};
+  for (const r of rows) (PC[r.lane] ||= {})[r.id] = r.m;
+}
+// How many win-rate points a gains by facing b in this lane, pulled toward 0 when few games back it up.
+// null when neither champion's page lists the other.
+const STEADY = 500;
+function edge(a, b, lane) {
+  const own = PC[lane]?.[a]?.[b], theirs = PC[lane]?.[b]?.[a];
+  let sum = 0, games = 0;
+  if (own) { sum += (own[0] - 50) * own[1]; games += own[1]; }
+  if (theirs) { sum += (50 - theirs[0]) * theirs[1]; games += theirs[1]; }
+  return games ? { v: sum / (games + STEADY), rate: 50 + sum / games, games } : null;
+}
+// Everyone with a PC matchup against this champion in this lane, best counter first.
+function counters(id, lane) {
+  const ids = new Set(Object.keys(PC[lane]?.[id] || {}));
+  for (const [a, m] of Object.entries(PC[lane] || {})) if (m[id]) ids.add(a);
+  return [...ids].filter(a => a !== id && C[a]).map(a => ({ id: a, ...edge(a, id, lane) })).sort((x, y) => y.v - x.v);
+}
+// The lane whose PC data answers for this champion: yours if it has any, otherwise the one with the most.
+const pcLane = (id, lane) => counters(id, lane).length ? lane : LANES.map(l => [l, counters(id, l).length]).sort((a, b) => b[1] - a[1]).find(x => x[1])?.[0] || null;
+
 const noteFits = (n, id, enemy) => n.champ === id && (!n.vs || enemy.some(e => e.id === n.vs));
 const used = S => new Set([...S.bans, ...S.enemy.map(p => p.id), ...S.ally.map(p => p.id), ...(S.me ? [S.me] : [])]);
 
-function scorePick(id, S) {
-  const lane = S.lane, why = [], add = (v, t, k) => { if (v) why.push({ v, t, k }); };
-  const s = C[id].lanes[lane]?.s;
-  add(strength(id, lane), s ? `${s[2].toFixed(1)}% win rate` : '', 'meta');
-  const el = assign(S.enemy);
-  for (const e of S.enemy) {
-    const v = matchup(id, lane, e.id, el[e.id]);
-    add(v, `${v > 0 ? 'Good into' : 'Weak into'} ${C[e.id].name}`, 'matchup');
+// What the allies lack and what the enemies bring. Each entry says which champions answer it.
+function teamRead(S) {
+  const A = S.ally.map(p => p.id), E = S.enemy.map(p => p.id), n = t => A.filter(a => has(a, t)).length, e = t => E.filter(a => has(a, t)).length;
+  const needs = [], add = (v, label, why, fits) => needs.push({ v, label, why, fits });
+  if (A.length) {
+    const sure = Math.min(1, 0.4 + A.length * 0.2);      // one ally says less than four
+    if (!n('tank')) add(1.2 * sure, 'a tank', 'Adds a tank', id => has(id, 'tank'));
+    if (n('cc') < (A.length > 2 ? 2 : 1)) add(1 * sure, 'crowd control', 'Adds crowd control', id => has(id, 'cc'));
+    if (!n('engage')) add(0.6 * sure, 'engage', 'Can start fights', id => has(id, 'engage'));
+    if (!n('ap')) add(1 * sure, 'magic damage', 'Adds magic damage', id => has(id, 'ap'));
+    if (!n('ad')) add(1 * sure, 'physical damage', 'Adds physical damage', id => has(id, 'ad'));
   }
-  let syn = 0;
-  for (const a of S.ally) if (syn < 2 && (listed(id, lane, 'synergy', a.id) || listed(a.id, a.lane, 'synergy', id))) {
-    syn++; add(1, `Works with ${C[a.id].name}`, 'synergy');
-  }
-  if (S.ally.length >= 2) {
-    const ap = S.ally.filter(a => has(a.id, 'ap')).length, front = S.ally.some(a => has(a.id, 'tank'));
-    if (!front && has(id, 'tank')) add(1.5, 'Adds a front line', 'team');
-    if (!ap && has(id, 'ap')) add(1.5, 'Adds magic damage', 'team');
-    if (ap === S.ally.length && has(id, 'ad')) add(1.5, 'Adds physical damage', 'team');
-  }
-  if (S.pool.has(id)) add(2, 'In your pool', 'pool');
-  for (const n of S.notes) if (noteFits(n, id, S.enemy)) {
-    const vs = n.vs ? ` into ${C[n.vs]?.name}` : '';
-    if (n.mark === 'good') add(3, `You marked it good${vs}`, 'note');
-    if (n.mark === 'avoid') add(-4, `You marked it avoid${vs}`, 'note');
-  }
-  return { id, score: why.reduce((t, w) => t + w.v, 0), why: why.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)) };
+  const threats = [], foe = (v, label, why, fits) => threats.push({ v, label, why, fits });
+  if (e('tank') >= 2) foe(0.9, `${e('tank')} tanks`, 'Kills tanks', id => has(id, 'shred'));
+  if (e('assassin') >= 2) foe(0.7, `${e('assassin')} assassins`, 'Stops their assassins', id => has(id, 'cc') && has(id, 'tank'));
+  if (E.length >= 3 && E.filter(isSquishy).length >= 3) foe(0.6, 'mostly low health', 'Dives their back line', id => has(id, 'engage') || has(id, 'assassin'));
+  if (E.length >= 3 && e('ad') >= E.length - 1) foe(0.7, 'mostly physical damage', 'Strong against physical damage', id => has(id, 'antiad'));
+  if (E.length >= 3 && e('ap') >= E.length - 1) foe(0.7, 'mostly magic damage', 'Strong against magic damage', id => has(id, 'antiap'));
+  return { needs, threats };
 }
-function picks(S, n = 6) {
-  const no = used(S);
-  let ids = Object.keys(C).filter(id => !no.has(id) && C[id].lanes[S.lane]);
-  if (S.poolOnly) ids = ids.filter(id => S.pool.has(id));
-  return ids.map(id => scorePick(id, S)).sort((a, b) => b.score - a.score).slice(0, n);
+
+// Picks: beating the lane opponent comes first, then what the team still needs. Overall win rate is not used.
+const TEAM_CAP = 2.2;
+const OFF_ROLE = 1.5;
+function picks(S, n = 5) {
+  const el = assign(S.enemy), opp = S.enemy.find(p => el[p.id] === S.lane)?.id || null, no = used(S), read = teamRead(S);
+  const here = id => !!C[id].lanes[S.lane], free = Object.keys(C).filter(id => !no.has(id) && (!S.poolOnly || S.pool.has(id)));
+  // Matchup evidence against the opponent: PC games in this lane, then their other PC lane, then Meta Radar's list.
+  const odds = new Map(), put = (id, x) => { if (!odds.has(id)) odds.set(id, x); };
+  if (opp) {
+    for (const c of counters(opp, S.lane)) put(c.id, { ...c, src: 'pc' });
+    const other = LANES.filter(l => l !== S.lane).sort((a, b) => counters(opp, b).length - counters(opp, a).length)[0];
+    for (const c of counters(opp, other)) if (here(c.id)) put(c.id, { ...c, v: c.v * 0.7, src: other });
+    for (const id of C[opp].lanes[S.lane]?.m?.weak || lanesOf(opp).flatMap(l => C[opp].lanes[l].m?.weak || [])) if (C[id] && here(id)) put(id, { v: 1.5, rate: null, games: 0, src: 'mr' });
+  }
+  // Before the opponent is known, prefer champions with few bad matchups among popular laners.
+  const popular = opp ? [] : Object.keys(C).map(id => [id, C[id].lanes[S.lane]?.s?.[3] || 0]).filter(x => x[1] > 0 && !no.has(x[0]));
+  const rows = free.filter(id => here(id) || odds.has(id)).map(id => {
+    const why = [], c = odds.get(id), say = (k, v, t) => why.push({ k, v, t }); let score = 0, sure = false;
+    if (c) {
+      score += c.v; sure = c.v > 0.3;
+      say('counter', c.v, `${c.v >= 3.5 ? 'Hard counter to' : c.v > 0.3 ? 'Counters' : c.v > -0.7 ? 'Even into' : 'Loses to'} ${C[opp].name}${c.src === 'mr' ? ' (Meta Radar)' : c.src !== 'pc' ? ` in ${LANE_NAME[c.src]}` : ''}`);
+    } else if (popular.length) {
+      let bad = 0, all = 0;
+      for (const [o, w] of popular) if (o !== id) { const x = edge(id, o, S.lane); if (x) { all += w; if (x.v < -1) bad += w; } }
+      if (all) { const safe = 1 - bad / all; score += safe * 2; if (safe > 0.8) say('safe', 0.5, 'Few bad matchups'); } else score -= 1;
+    }
+    if (!here(id)) { score -= OFF_ROLE; say('role', 0.4, `Rarely played ${LANE_NAME[S.lane]} in Wild Rift`); }
+    let team = 0;
+    for (const x of [...read.needs, ...read.threats]) if (x.fits(id)) { team += x.v; say('team', x.v, x.why); }
+    score += Math.min(team, TEAM_CAP);
+    if (S.pool.has(id)) { score += 0.8; say('pool', 0.3, 'In your pool'); }
+    for (const x of S.notes) if (noteFits(x, id, S.enemy)) {
+      const vs = x.vs ? ` into ${C[x.vs]?.name}` : '';
+      if (x.mark === 'good') { score += 3; sure = true; say('note', 3, `You marked it good${vs}`); }
+      if (x.mark === 'avoid') { score -= 4; sure = false; say('note', 4, `You marked it avoid${vs}`); }
+    }
+    return { id, score, sure, rate: c?.rate ?? null, games: c?.games ?? 0, src: c?.src || null, why: why.sort((a, b) => (b.k === 'counter') - (a.k === 'counter') || b.v - a.v) };
+  }).sort((a, b) => b.score - a.score);
+  // Real counters fill the list. Only when there are fewer than four do even matchups and good team fits join.
+  let list = rows;
+  if (opp && !S.poolOnly) { const real = rows.filter(r => r.sure); list = real.length >= 4 ? real : [...real, ...rows.filter(r => !r.sure && !(odds.get(r.id)?.v < -0.7)).slice(0, 4 - real.length)]; }
+  return { opp, ...read, list: list.slice(0, n) };
 }
 
 function scoreBan(id, S) {
@@ -93,9 +148,10 @@ function scoreBan(id, S) {
     add(Math.min(s[4], 60) / 25, `Banned in ${s[4].toFixed(0)}% of games`, 'meta');
   }
   const mine = S.me ? [S.me] : [...S.pool].filter(p => C[p]?.lanes[S.lane]);
-  const hurt = mine.filter(p => matchup(id, null, p, S.lane) > 0);
+  const beats = (p, l) => { const x = edge(id, p, l); return x ? x.v >= 1.5 : matchup(id, null, p, l) > 0; };
+  const hurt = mine.filter(p => beats(p, S.lane));
   if (hurt.length) add(1 + 3 * hurt.length / mine.length, `Beats your ${hurt.slice(0, 2).map(p => C[p].name).join(', ')}`, 'matchup');
-  const ally = S.ally.filter(a => matchup(id, null, a.id, null) > 0);
+  const ally = S.ally.filter(a => beats(a.id, a.lane || mainLane(a.id)));
   if (ally.length) add(1.5, `Beats ${ally.slice(0, 2).map(a => C[a.id].name).join(', ')} on your team`, 'matchup');
   if (S.notes.some(n => n.champ === id && n.mark === 'ban')) add(6, 'You marked it always ban', 'note');
   return { id, score: why.reduce((t, w) => t + w.v, 0), why: why.sort((a, b) => b.v - a.v) };
@@ -154,5 +210,5 @@ function runeSets(id, lane, S) {
   return { lane: L, date: C[id].lanes[L].d, sets };
 }
 
-globalThis.Draft = { LANES, LANE_NAME, load, assign, matchup, picks, bans, scorePick, runeSets, strength, lanesOf, mainLane, traits, used, get: id => C[id], has };
+globalThis.Draft = { LANES, LANE_NAME, load, loadCounters, edge, counters, pcLane, teamRead, assign, matchup, picks, bans, runeSets, strength, lanesOf, mainLane, traits, used, get: id => C[id], has };
 }

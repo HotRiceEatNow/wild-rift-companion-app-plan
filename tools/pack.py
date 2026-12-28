@@ -22,6 +22,9 @@ cc='ahri alistar amumu annie ashe bard blitzcrank braum chogath fiddlesticks gal
 shield='camille janna jarvan-iv karma lulu milio mordekaiser norra orianna rakan riven seraphine sett shen sona thresh yuumi',
 mobile='ahri akali akshan ambessa aurora camille corki diana ekko ezreal fiora fizz gnar graves gwen hecarim irelia jax kaisa kalista kassadin katarina kayn khazix kindred ksante lee-sin lillia lucian nidalee nilah nocturne pantheon reksai rengar riven samira smolder sylas talon tristana tryndamere vayne viego wukong yasuo yone zed zeri',
 range='ashe aurelion-sol brand caitlyn corki ezreal heimerdinger hwei jayce jhin jinx karma kogmaw lux mel nidalee orianna senna seraphine smolder sona syndra taliyah teemo twisted-fate varus veigar velkoz viktor zeri ziggs zilean zoe zyra',
+shred='brand camille darius fiora gwen jax kaisa kayle kogmaw lillia master-yi mordekaiser nasus sett vayne velkoz viego',
+antiad='amumu jax malphite nasus poppy rammus sett shen singed teemo tryndamere volibear',
+antiap='dr-mundo galio kassadin nocturne ornn',
 engage='alistar amumu blitzcrank camille diana fiddlesticks galio gnar gragas hecarim jarvan-iv kennen ksante leona malphite maokai nautilus nunu-and-willump ornn pantheon rakan rammus rell sion skarner thresh vi volibear wukong xin-zhao')
 tags={i:set() for i in C}
 for t,s in T.items():
