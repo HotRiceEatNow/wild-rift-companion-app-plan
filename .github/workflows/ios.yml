@@ -2,18 +2,52 @@ name: iPhone app
 on:
   push:
     branches: [ios-app]
+    paths: ['ios/**', 'site/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write        # results go to private draft releases
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
-  headers:
+  app:
     runs-on: xcode-27
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - run: |
-          xcodebuild -version; which xcodegen || true; xcrun simctl list runtimes; xcrun simctl list devices available | grep -E 'iPhone|iPad|--' | head -30
-          S=$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks
-          cd $S/ScreenCaptureKit.framework/Headers; ls
-          for f in SCContentSharingPicker.h SCStream.h SCError.h; do echo "=== $f"; grep -vE '^\s*(\*|/\*|//|$)' $f | cut -c1-260; done
-          echo "=== notes"; grep -nE -i 'plist|background|usage|entitle' *.h | cut -c1-300
-          echo "=== pip"; grep -nE 'sampleBuffer|SampleBuffer|canStart|requiresLinear|isPictureInPicturePossible' $S/AVKit.framework/Headers/AVPictureInPictureController*.h | cut -c1-260
-          echo "=== rp"; grep -nE 'DEPRECATED|deprecated|interface|preferred' $S/ReplayKit.framework/Headers/RPBroadcast*.h | cut -c1-300
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - run: cd ios && xcodegen generate
+      - name: Build for a real iPhone or iPad
+        run: cd ios && set -o pipefail && xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning: [^M]|BUILD|\*\*' | sort -u | head -60
+      - name: Pack
+        run: |
+          mkdir -p out/Payload && cp -R ios/build/Build/Products/Release-iphoneos/DraftHelper.app out/Payload/
+          cd out && ls Payload/DraftHelper.app Payload/DraftHelper.app/PlugIns Payload/DraftHelper.app/site && zip -qry DraftHelper.ipa Payload && ls -la DraftHelper.ipa
+          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="iPhone app build")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
+          gh release create "app-$GITHUB_RUN_ID" --draft --title 'iPhone app build' --notes 'Unsigned build. Made by the iPhone app workflow.' DraftHelper.ipa
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone, device: iPhone 17, only: '' }
+          - { name: tablet, device: iPad mini (A17 Pro), only: '-only-testing:UITests' }
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - run: cp ios/Tests/fixture-counters.json site/counters.json && cd ios && xcodegen generate
+      - name: Test
+        run: |
+          cd ios && set -o pipefail
+          export TEST_RUNNER_SCENES="$PWD/Tests/scenes"
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.0' -derivedDataPath build -resultBundlePath out.xcresult ${{ matrix.only }} \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O test | grep -E 'error|RESULT|SCREEN|Test Case|Failing|TEST|\*\*|Assert|PIP' | head -80
+      - name: Pictures
+        if: always()
+        run: |
+          cd ios && xcrun xcresulttool export attachments --path out.xcresult --output-path shots || true
+          (cd shots && python3 -c "import json,os;[os.rename(a['exportedFileName'],a['suggestedHumanReadableName'].split('_')[0].replace(' ','-')+'.png') for t in json.load(open('manifest.json')) for a in t['attachments'] if a['exportedFileName'].endswith('.png')]"; ls)
+          zip -qr shots-${{ matrix.name }}.zip shots
+          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="iPhone app test ${{ matrix.name }}")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
+          gh release create "test-${{ matrix.name }}-$GITHUB_RUN_ID" --draft --title 'iPhone app test ${{ matrix.name }}' --notes 'Test pictures.' shots-${{ matrix.name }}.zip

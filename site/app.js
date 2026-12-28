@@ -51,6 +51,17 @@ const store = { docs: { notes: {}, pool: {} }, wait: ls.get('wait', {}), db: nul
   };
   connect().catch(() => { store.state = 'local'; if (ready) draw(); });
 }
+/* Inside the iPhone app, picks read from the screen arrive here and changes made by hand go back. */
+const phone = window.webkit?.messageHandlers?.draft;
+let told = '';
+if (phone && window.appSaved && !ls.get('copy', null)) Object.assign(store.docs, window.appSaved);
+const tell = user => { const m = JSON.stringify({ S, lane: ui.lane, poolOnly: ui.poolOnly, notes: notes(), pool: [...pool()], docs: store.docs, user }); if (m !== told) { told = m; phone.postMessage(m); } };
+window.liveDraft = d => {
+  if (!ready || !d) return;
+  S = { ...S, enemy: d.enemy, ally: d.ally, me: d.me, bans: d.bans }; ui.at = Date.now();
+  if (ui.to === 'bans' && (d.enemy.length || d.ally.length)) ui.to = 'enemy';
+  draw();
+};
 const notes = () => Object.entries(store.docs.notes).map(([id, n]) => ({ id, ...n })).filter(n => D.get(n.champ)).sort((a, b) => (b.at || 0) - (a.at || 0));
 const pool = () => new Set(Object.keys(store.docs.pool).filter(D.get));
 const state = () => ({ ...S, lane: ui.lane, poolOnly: ui.poolOnly, notes: notes(), pool: pool() });
@@ -154,7 +165,7 @@ ${L.m ? `<h3>Works with</h3>${faces(L.m.synergy)}` : ''}
 <div class="head" style="margin-top:18px"><h2>Your notes</h2><button class="btn" data-note="${id}">Add note</button></div>${mine.map(noteRow).join('') || '<p class="small">None yet.</p>'}
 ${at === 'enemy' ? '' : `<h2 style="margin-top:18px">Runes</h2>${runeHTML(id, lane)}`}`;
 }
-function draw() { ls.set('draft', S); ls.set('ui', ui); board(); tips(); main(); grid(); lookup(); }
+function draw(user = false) { ls.set('draft', S); ls.set('ui', ui); board(); tips(); main(); grid(); lookup(); if (phone) tell(user); }
 
 /* Changes */
 const change = f => { undo.push(JSON.stringify(S)); if (undo.length > 40) undo.shift(); S = JSON.parse(JSON.stringify(S)); f(); ui.at = Date.now(); };
@@ -199,7 +210,7 @@ document.addEventListener('click', e => {
   else if ('note' in d) { editNote({ champ: d.note }); return; }
   else if (d.edit) { const n = notes().find(x => x.id === d.edit); if (n) editNote(n); return; }
   else return;
-  draw(); if (d.open) $('side').scrollTop = 0;
+  draw(true); if (d.open) $('side').scrollTop = 0;
 });
 $('find').addEventListener('input', e => { find = e.target.value; if (ready) { tips(); grid(); } });
 $('lookq').addEventListener('input', e => { lookq = e.target.value; if (ready) lookup(); });
@@ -219,7 +230,7 @@ for (const q of ['(min-width:700px)', '(min-width:1080px)']) matchMedia(q).addEv
 window.claude?.hot?.snapshot(() => ({ open, side, note: $('box').hidden ? null : { id: editing, champ: $('nf-c').value, vs: $('nf-v').value, mark: $('nf-m').value, text: $('nf-x').value } }));
 const start = async prev => {
   try {
-    const [c, r, m] = await Promise.all(['champions.json', 'runes.json', 'counters.json'].map(u => fetch(u).then(x => { if (!x.ok) throw Error(u + ' ' + x.status); return x.json(); })));
+    const [c, r, m] = await Promise.all(['champions.json', 'runes.json', 'counters.json'].map(u => fetch(u).then(x => { if (!x.ok) throw Error(u + ' ' + x.status); return x.json(); }).catch(e => { if (u === 'counters.json') return []; throw e; })));
     champs = c; R = Object.fromEntries(r.map(x => [x.id, x])); D.load(c); D.loadCounters(m); ready = true;
     strip(null); S.enemy = S.enemy.filter(p => D.get(p.id)); S.ally = S.ally.filter(p => D.get(p.id)); S.bans = S.bans.filter(D.get); if (!D.get(S.me)) S.me = null;
     const opts = [...c].sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');

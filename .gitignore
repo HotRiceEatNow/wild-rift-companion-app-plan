@@ -6,3 +6,6 @@ screenshots/
 .env*
 .DS_Store
 site/counters.json
+ios/*.xcodeproj
+ios/App/Info.plist
+ios/Capture/Info.plist

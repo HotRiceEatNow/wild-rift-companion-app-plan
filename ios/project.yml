@@ -1,0 +1,62 @@
+name: DraftHelper
+options:
+  deploymentTarget: { iOS: "16.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  DraftHelper:
+    type: application
+    platform: iOS
+    sources: [App, Shared, { path: ../site, type: folder, buildPhase: resources }]
+    dependencies: [{ target: Capture }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.drafthelper.wr, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Draft Helper
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio, screen-capture]
+        NSScreenCaptureUsageDescription: Reads the picks in champion select. The screen is read on this device and never sent anywhere.
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+  Capture:
+    type: app-extension
+    platform: iOS
+    sources: [Capture, Shared]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: app.drafthelper.wr.capture } }
+    info:
+      path: Capture/Info.plist
+      properties:
+        CFBundleDisplayName: Draft Helper
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+  Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [{ path: Tests, excludes: [scenes] }, { path: Tests/scenes, type: folder, buildPhase: resources }]
+    dependencies: [{ target: DraftHelper }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: true, PRODUCT_BUNDLE_IDENTIFIER: app.drafthelper.wr.tests } }
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: DraftHelper }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: true, PRODUCT_BUNDLE_IDENTIFIER: app.drafthelper.wr.uitests } }
+schemes:
+  DraftHelper:
+    build: { targets: { DraftHelper: all, Tests: [test], UITests: [test] } }
+    test: { config: Debug, targets: [Tests, UITests] }

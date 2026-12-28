@@ -1,0 +1,213 @@
+[
+{
+"file": "1000.jpg",
+"left": [
+"senna"
+],
+"right": [
+"hecarim"
+]
+},
+{
+"file": "1001.jpg",
+"left": [
+"corki"
+],
+"right": [
+"volibear",
+"samira",
+"brand",
+"syndra"
+]
+},
+{
+"file": "1002.jpg",
+"left": [],
+"right": [
+"diana"
+]
+},
+{
+"file": "1003.jpg",
+"left": [
+"renekton",
+"nami"
+],
+"right": [
+"lissandra",
+"sivir",
+"jhin",
+"nocturne",
+"alistar"
+]
+},
+{
+"file": "1004.jpg",
+"left": [
+"xayah",
+"jax",
+"wukong",
+"vex",
+"nautilus"
+],
+"right": [
+"volibear",
+"annie",
+"gragas",
+"twisted-fate",
+"nidalee"
+]
+},
+{
+"file": "1006.jpg",
+"left": [
+"shen",
+"jhin",
+"thresh",
+"nautilus",
+"zed"
+],
+"right": [
+"ekko",
+"graves",
+"zilean",
+"braum",
+"vayne"
+]
+},
+{
+"file": "1009.jpg",
+"left": [
+"yone"
+],
+"right": [
+"tristana",
+"katarina",
+"vi",
+"nasus"
+]
+},
+{
+"file": "1011.jpg",
+"left": [],
+"right": [
+"dr-mundo"
+]
+},
+{
+"file": "1012.jpg",
+"left": [
+"xin-zhao"
+],
+"right": []
+},
+{
+"file": "1018.jpg",
+"left": [
+"hecarim",
+"draven",
+"diana"
+],
+"right": [
+"velkoz",
+"nautilus",
+"taliyah",
+"rumble",
+"leona"
+]
+},
+{
+"file": "1025.jpg",
+"left": [
+"teemo",
+"velkoz",
+"gwen",
+"zed"
+],
+"right": [
+"alistar"
+]
+},
+{
+"file": "1400.jpg",
+"left": [],
+"right": []
+},
+{
+"file": "1402.jpg",
+"left": [],
+"right": []
+},
+{
+"file": "1424.jpg",
+"left": [],
+"right": [
+"khazix"
+]
+},
+{
+"file": "step0.jpg",
+"left": [],
+"right": []
+},
+{
+"file": "step1.jpg",
+"left": [],
+"right": [
+"aatrox"
+]
+},
+{
+"file": "step2.jpg",
+"left": [
+"jinx",
+"thresh"
+],
+"right": [
+"aatrox"
+]
+},
+{
+"file": "step3.jpg",
+"left": [
+"jinx",
+"thresh"
+],
+"right": [
+"aatrox",
+"zed",
+"lee-sin"
+]
+},
+{
+"file": "step4.jpg",
+"left": [
+"jinx",
+"thresh",
+"singed",
+"vi"
+],
+"right": [
+"aatrox",
+"zed",
+"lee-sin"
+]
+},
+{
+"file": "step5.jpg",
+"left": [
+"jinx",
+"thresh",
+"singed",
+"vi",
+"ahri"
+],
+"right": [
+"aatrox",
+"zed",
+"lee-sin",
+"caitlyn",
+"leona"
+]
+}
+]
