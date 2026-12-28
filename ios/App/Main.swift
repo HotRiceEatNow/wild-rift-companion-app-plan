@@ -62,16 +62,17 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
         let buttons = UIStackView(arrangedSubviews: [start, more]); buttons.spacing = 8
         more.setContentHuggingPriority(.required, for: .horizontal); more.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let right = UIStackView(arrangedSubviews: [buttons, status]); right.axis = .vertical; right.spacing = 8
+        let side = UIStackView(arrangedSubviews: [buttons, status]); side.axis = .vertical; side.spacing = 8
         let line = UIView(); line.backgroundColor = .separator
-        for v in [floater!, right, line, web!] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+        for v in [side, floater!, line, web!] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
         let g = view.safeAreaLayoutGuide, wide = floater.widthAnchor.constraint(equalToConstant: 300), share = floater.widthAnchor.constraint(lessThanOrEqualTo: g.widthAnchor, multiplier: 0.46)
         wide.priority = .defaultHigh
+        // The floating window opens at the top right, so the card sits there and the buttons stay clear of it.
         NSLayoutConstraint.activate([
-            floater.topAnchor.constraint(equalTo: g.topAnchor, constant: 8), floater.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 12), wide, share,
+            floater.topAnchor.constraint(equalTo: g.topAnchor, constant: 8), floater.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -12), wide, share,
             floater.heightAnchor.constraint(equalTo: floater.widthAnchor, multiplier: 9.0 / 16),
-            right.leadingAnchor.constraint(equalTo: floater.trailingAnchor, constant: 12), right.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -12), right.topAnchor.constraint(equalTo: floater.topAnchor),
-            line.topAnchor.constraint(greaterThanOrEqualTo: floater.bottomAnchor, constant: 8), line.topAnchor.constraint(greaterThanOrEqualTo: right.bottomAnchor, constant: 8),
+            side.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 12), side.trailingAnchor.constraint(equalTo: floater.leadingAnchor, constant: -12), side.topAnchor.constraint(equalTo: floater.topAnchor),
+            line.topAnchor.constraint(greaterThanOrEqualTo: floater.bottomAnchor, constant: 8), line.topAnchor.constraint(greaterThanOrEqualTo: side.bottomAnchor, constant: 8),
             line.heightAnchor.constraint(equalToConstant: 0.5), line.leadingAnchor.constraint(equalTo: view.leadingAnchor), line.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             web.topAnchor.constraint(equalTo: line.bottomAnchor), web.leadingAnchor.constraint(equalTo: g.leadingAnchor), web.trailingAnchor.constraint(equalTo: g.trailingAnchor), web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
