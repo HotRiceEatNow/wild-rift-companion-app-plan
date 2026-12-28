@@ -17,7 +17,8 @@ jobs:
       - run: which xcodegen || brew install xcodegen
       - run: cd ios && xcodegen generate
       - name: Build for a real iPhone or iPad
-        run: cd ios && set -o pipefail && xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning: [^M]|BUILD|\*\*' | sort -u | head -60
+        run: |
+          cd ios && set -o pipefail && xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning: [^M]|BUILD|\*\*' | sort -u | head -60
       - name: Pack
         run: |
           mkdir -p out/Payload && cp -R ios/build/Build/Products/Release-iphoneos/DraftHelper.app out/Payload/
