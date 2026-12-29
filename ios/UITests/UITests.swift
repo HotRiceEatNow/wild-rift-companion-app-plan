@@ -5,7 +5,12 @@ final class UITests: XCTestCase {
     func share(_ s: XCUIScreenshot, orange: Bool = false) -> Int {
         let i = s.image.cgImage!, w = 300, h = 300; var d = [UInt8](repeating: 0, count: w * h * 4)
         CGContext(data: &d, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
-        return stride(from: 0, to: d.count, by: 4).filter { orange ? d[$0] > 235 && (145...185).contains(d[$0 + 1]) && d[$0 + 2] < 60 : d[$0] < 5 && d[$0 + 1] < 5 && d[$0 + 2] < 5 }.count * 1000 / (w * h)
+        var n = 0
+        for i in stride(from: 0, to: d.count, by: 4) {
+            let r = Int(d[i]), g = Int(d[i + 1]), b = Int(d[i + 2])
+            if orange { if r > 235, g > 145, g < 185, b < 60 { n += 1 } } else if r < 5, g < 5, b < 5 { n += 1 }
+        }
+        return n * 1000 / (w * h)
     }
     func shot(_ name: String) { let s = XCUIScreen.main.screenshot(); print("RESULT picture \(name): black \(share(s)) orange \(share(s, orange: true)) per 1000"); let a = XCTAttachment(screenshot: s); a.name = name; a.lifetime = .keepAlways; add(a) }
     func waitFor(_ e: XCUIElement, _ words: String, _ s: TimeInterval) -> Bool { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", words), object: e)], timeout: s) == .completed }

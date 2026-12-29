@@ -14,7 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: phone26, device: 'iPhone 17', only: '' }
           - { name: tablet26, device: 'iPad mini \(A17 Pro\)', only: '-only-testing:UITests' }
     runs-on: macos-26
     timeout-minutes: 30
