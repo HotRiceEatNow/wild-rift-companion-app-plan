@@ -3,9 +3,7 @@ on:
   push:
     branches: [ios-27-check]
 permissions:
-  contents: write        # progress goes to private draft releases
-env:
-  GH_TOKEN: ${{ github.token }}
+  contents: read         # results are only printed to the job log
 jobs:
   check:
     strategy:
@@ -26,17 +24,15 @@ jobs:
           cp ios/Tests/fixture-counters.json site/counters.json; cd ios
           sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml
           grep debugEnabled project.yml; xcodegen generate
-      - name: Report progress
+      - name: Record the load in the background
         run: |
           cat > /tmp/watch.sh <<'S'
-          id=$(gh api -X POST repos/$GITHUB_REPOSITORY/releases -f tag_name=check-$1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT -F draft=true -f name="iPhone app check $1" -f body=start --jq .id)
           while true; do
-            { echo "--- $(date -u +%T) $(cat /tmp/phase 2>/dev/null) load $(sysctl -n vm.loadavg) cpus $(sysctl -n hw.ncpu) processes $(ps -Ae | wc -l)"; ps -Aceo pcpu,comm -r | sed -n 2,4p; grep -a DraftHelper <(ps -Aceo pcpu,rss,comm); } >> /tmp/watch.log 2>/dev/null
-            { grep -aE 'RESULT|Test Case|error:' /tmp/test.log 2>/dev/null | cut -c1-260 | head -60; tail -c 70000 /tmp/watch.log; } > /tmp/body
-            gh api -X PATCH repos/$GITHUB_REPOSITORY/releases/$id -F body=@/tmp/body > /dev/null; sleep 15
+            { echo "--- $(date -u +%T) $(cat /tmp/phase 2>/dev/null) load $(sysctl -n vm.loadavg) processes $(ps -Ae | wc -l)"; ps -Aceo pcpu,comm -r | sed -n 2,4p; ps -Aceo pcpu,rss,comm | grep DraftHelper; } >> /tmp/watch.log 2>/dev/null
+            sleep 15
           done
           S
-          nohup bash /tmp/watch.sh ${{ matrix.name }} > /dev/null 2>&1 &
+          nohup bash /tmp/watch.sh > /dev/null 2>&1 &
       - name: Build
         timeout-minutes: 8
         run: |
@@ -59,10 +55,7 @@ jobs:
           for i in $(seq 1 78); do kill -0 $P 2>/dev/null || break; sleep 10; done
           if kill -0 $P 2>/dev/null; then echo 'error: stopped after 13 minutes' >> /tmp/test.log; kill -INT $P; sleep 15; kill -9 $P 2>/dev/null; R=1; else wait $P; R=$?; fi
           cat /tmp/settled; grep -E 'RESULT|Test Case|error:' /tmp/test.log | cut -c1-300 | head -60; exit $R
-      - name: Pictures
+      - name: Load over time
         if: always()
-        timeout-minutes: 4
-        run: |
-          echo finishing > /tmp/phase; cat /tmp/settled; sleep 16; cd ios; xcrun xcresulttool export attachments --path out.xcresult --output-path shots || exit 0
-          (cd shots && rm -f *.mp4 && python3 -c "import json,os;[os.rename(a['exportedFileName'],a['suggestedHumanReadableName'].split('_')[0].replace(' ','-')+'.png') for t in json.load(open('manifest.json')) for a in t['attachments'] if a['exportedFileName'].endswith('.png')]"; ls)
-          zip -qr shots.zip shots; gh release create "check-shots-${{ matrix.name }}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --title 'iPhone app check shots ${{ matrix.name }}' --notes 'Test pictures.' shots.zip
+        timeout-minutes: 2
+        run: cat /tmp/settled; tail -c 60000 /tmp/watch.log
