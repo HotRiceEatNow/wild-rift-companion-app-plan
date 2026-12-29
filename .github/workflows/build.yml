@@ -1,0 +1,40 @@
+name: iPhone app build
+on:
+  push:
+    branches: [ios-app]
+    paths: ['ios/App/**', 'ios/Shared/**', 'ios/Capture/**', 'ios/project.yml', 'site/**', '.github/workflows/build.yml']
+permissions:
+  contents: write        # the app file goes to a private draft release
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Reads the screen inside the app on iOS 27, and with the recording add-on before that.
+          - { runner: xcode-27, title: iPhone app build, flags: '' }
+          # Easier to get a machine for, but always uses the recording add-on.
+          - { runner: macos-26, title: iPhone app build 26, flags: 'OTHER_LDFLAGS=$(inherited)' }
+    concurrency: { group: 'build-${{ matrix.runner }}', cancel-in-progress: true }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodebuild -version; cd ios && xcodegen generate
+      - name: Build
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO '${{ matrix.flags || 'CODE_SIGNING_REQUIRED=NO' }}' build > build.log 2>&1 || { grep -E 'error|ld:|Undefined' build.log | grep -v builtin- | sort -u | cut -c1-400 | head -40; exit 1; }
+          grep -E 'warning: |BUILD' build.log | grep -v builtin- | sort -u | cut -c1-300 | head -20
+      - name: Pack
+        run: |
+          A=ios/build/Build/Products/Release-iphoneos/DraftHelper.app
+          otool -L $A/DraftHelper | grep -i ScreenCapture || echo "No ScreenCaptureKit in this build"
+          mkdir -p out/Payload && cp -R $A out/Payload/ && cd out
+          ls Payload/DraftHelper.app Payload/DraftHelper.app/PlugIns Payload/DraftHelper.app/site
+          zip -qry DraftHelper.ipa Payload && ls -la DraftHelper.ipa
+          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="${{ matrix.title }}")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
+          gh release create "app-${{ matrix.runner }}-$GITHUB_RUN_ID" --draft --title '${{ matrix.title }}' --notes 'Unsigned build.' DraftHelper.ipa
