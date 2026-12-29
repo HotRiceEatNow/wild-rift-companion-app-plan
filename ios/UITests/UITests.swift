@@ -1,7 +1,17 @@
 import XCTest
 
 final class UITests: XCTestCase {
-    func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+    /// How much of the screen, per 1000, is the card's dark purple. An empty floating window is pure black instead.
+    func card(_ s: XCUIScreenshot) -> Int {
+        let image = s.image.cgImage!, w = 300, h = 300; var d = [UInt8](repeating: 0, count: w * h * 4), n = 0
+        CGContext(data: &d, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        for i in stride(from: 0, to: d.count, by: 4) {
+            let r = Int(d[i]), g = Int(d[i + 1]), b = Int(d[i + 2])
+            if abs(r - 21) < 5, abs(g - 19) < 5, abs(b - 25) < 5 { n += 1 }
+        }
+        return n * 1000 / (w * h)
+    }
+    @discardableResult func shot(_ name: String) -> Int { let s = XCUIScreen.main.screenshot(), n = card(s); print("RESULT picture \(name): card covers \(n) per 1000"); let a = XCTAttachment(screenshot: s); a.name = name; a.lifetime = .keepAlways; add(a); return n }
     func waitFor(_ e: XCUIElement, _ words: String, _ s: TimeInterval) -> Bool { XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", words), object: e)], timeout: s) == .completed }
 
     /// A whole draft: start, watch the picks fill in, leave the app, and see the window float over other apps.
@@ -9,10 +19,12 @@ final class UITests: XCTestCase {
         let app = XCUIApplication(); app.launchEnvironment["SCENES"] = ProcessInfo.processInfo.environment["SCENES"]!; app.launch()
         let card = app.descendants(matching: .any)["card"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20)); XCTAssertTrue(waitFor(card, "Good bans", 5)); XCTAssertTrue(app.webViews.staticTexts["Suggested bans"].waitForExistence(timeout: 60)); shot("1 open")
+        let floats = !app.staticTexts["status"].label.contains("can’t show"); print("RESULT floating window supported: \(floats)")
         app.buttons["start"].tap()
         XCTAssertTrue(waitFor(card, "Counters to Aatrox", 30)); XCTAssertTrue(app.webViews.staticTexts["Counters to Aatrox"].waitForExistence(timeout: 30)); sleep(1); shot("2 first enemy")
-        XCUIDevice.shared.press(.home); sleep(2); shot("3 floating over the home screen")
-        XCUIDevice.shared.orientation = .landscapeLeft; sleep(28); shot("4 later still in the background")
+        XCUIDevice.shared.press(.home); sleep(2); let first = shot("3 floating over the home screen")
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(28); let later = shot("4 later still in the background")
+        if floats { XCTAssertGreaterThan(first, 10, "The floating window is missing or empty"); XCTAssertGreaterThan(later, 10, "The floating window is missing or empty later on") }
         XCUIDevice.shared.orientation = .portrait; app.activate()
         XCTAssertTrue(waitFor(card, "Runes for Singed", 25)); sleep(1); shot("5 all picks known")
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(2); shot("6 landscape"); app.buttons["More"].tap(); sleep(1); shot("7 menu"); XCUIDevice.shared.orientation = .portrait
