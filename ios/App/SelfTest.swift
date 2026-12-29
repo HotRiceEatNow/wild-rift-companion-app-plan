@@ -8,7 +8,16 @@ final class SelfTest {
     static let shared: SelfTest? = ProcessInfo.processInfo.environment["SCENES"].map { SelfTest(URL(fileURLWithPath: $0)) }
     private let frames: [Data], queue = DispatchQueue(label: "selftest"); private var link: NWConnection?, tick = 0, timer: Timer?, left = false
     private init(_ dir: URL) { frames = (0..<6).compactMap { UIImage(contentsOfFile: dir.appendingPathComponent("step\($0).jpg").path)?.cgImage.flatMap { Frame($0, longSide: Frame.longSide) }.map(Wire.pack) } }
-    func start() {
+    /// Also measures the longest time the app was stuck, split into while open and while in the background.
+    private var beat: Timer?, last = CFAbsoluteTimeGetCurrent(), stuck = [0.0, 0.0]
+    func start(_ f: Floater) {
+        last = CFAbsoluteTimeGetCurrent()
+        let b = Timer(timeInterval: 0.2, repeats: true) { [weak self, weak f] _ in
+            guard let self, let f else { return }
+            let now = CFAbsoluteTimeGetCurrent(), k = UIApplication.shared.applicationState == .background ? 1 : 0; self.stuck[k] = max(self.stuck[k], now - self.last - 0.2); self.last = now
+            f.accessibilityValue = String(format: "longest freeze %.1f s open, %.1f s in the background, sound took %.1f s", self.stuck[0], self.stuck[1], f.slowest)
+        }
+        RunLoop.main.add(b, forMode: .common); beat = b
         let c = NWConnection(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: Wire.port)!, using: .tcp); c.start(queue: queue); link = c; tick = 0
         // Only the first enemy pick shows until the app is in the background; the others arrive after that.
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in guard let self, !self.left else { return }; self.left = true; self.tick = 24 }

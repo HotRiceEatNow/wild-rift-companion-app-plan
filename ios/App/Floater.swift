@@ -6,7 +6,8 @@ import UIKit
 final class Floater: UIView, AVPictureInPictureControllerDelegate {
     private static let size = CGSize(width: 960, height: 540)
     private let here = UIImageView(), there = UIImageView(), page = AVPictureInPictureVideoCallViewController(), champs: CGImage, runes: CGImage
-    private var pip: AVPictureInPictureController?, watch: NSKeyValueObservation?, timer: Timer?, silence: AVAudioPlayer?, wants = false
+    private var pip: AVPictureInPictureController?, watch: NSKeyValueObservation?, wants = false
+    private let sound = DispatchQueue(label: "sound"); private var silence: AVAudioPlayer?, beat: DispatchSourceTimer?      // only used on that queue
     private(set) var card: Card?
     var onChange: ((Bool) -> Void)?
     var floating: Bool { pip?.isPictureInPictureActive ?? false }
@@ -29,8 +30,9 @@ final class Floater: UIView, AVPictureInPictureControllerDelegate {
     required init?(coder: NSCoder) { fatalError() }
 
     var supported: Bool { pip != nil }
-    func float() {
-        wants = true; keepAwake(true); pip?.canStartPictureInPictureAutomaticallyFromInline = true
+    /// `awake`: also play silence so that iOS doesn't pause the app. Reading the screen directly has its own background mode and doesn't need it.
+    func float(awake: Bool) {
+        wants = true; if awake { keepAwake(true) }; pip?.canStartPictureInPictureAutomaticallyFromInline = true
         if let p = pip, p.isPictureInPicturePossible, !p.isPictureInPictureActive { p.startPictureInPicture() }
     }
     func land() { wants = false; keepAwake(false); pip?.canStartPictureInPictureAutomaticallyFromInline = false; pip?.stopPictureInPicture() }
@@ -42,18 +44,24 @@ final class Floater: UIView, AVPictureInPictureControllerDelegate {
     }
 
     /// iOS pauses apps you leave unless they play sound, so this plays silence, mixed with the game's own sound.
+    /// The sound system can take a while to answer, so it is never asked from the main thread.
     private func keepAwake(_ on: Bool) {
-        timer?.invalidate(); timer = nil
-        guard on else { silence?.stop(); try? AVAudioSession.sharedInstance().setActive(false); return }
-        if silence == nil { silence = try? AVAudioPlayer(data: Self.quiet); silence?.numberOfLoops = -1 }
-        func play() {
-            guard silence?.isPlaying != true else { return }
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers]); try? AVAudioSession.sharedInstance().setActive(true); silence?.play()
+        sound.async { [self] in
+            beat?.cancel(); beat = nil
+            guard on else { silence?.stop(); try? AVAudioSession.sharedInstance().setActive(false); return }
+            // A phone call or an alarm stops it, so check now and then.
+            let t = DispatchSource.makeTimerSource(queue: sound); t.schedule(deadline: .now(), repeating: 2); t.setEventHandler { [weak self] in self?.play() }; t.resume(); beat = t
         }
-        play()
-        // A phone call or an alarm stops it, so start it again afterwards.
-        let t = Timer(timeInterval: 2, repeats: true) { _ in play() }; RunLoop.main.add(t, forMode: .common); timer = t
     }
+    private func play() {
+        if silence?.isPlaying == true { return }
+        let t = CFAbsoluteTimeGetCurrent(), s = AVAudioSession.sharedInstance()
+        if silence == nil { silence = try? AVAudioPlayer(data: Self.quiet); silence?.numberOfLoops = -1 }
+        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers]); try? s.setActive(true); silence?.play()
+        slowest = max(slowest, CFAbsoluteTimeGetCurrent() - t)
+    }
+    /// The longest the sound system took to answer, for the tests.
+    private(set) var slowest = 0.0
     /// One second of silence as a WAV file.
     private static let quiet: Data = {
         let n = 16000; var d = Data("RIFF".utf8)

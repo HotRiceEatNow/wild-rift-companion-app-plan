@@ -92,11 +92,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     }
     private func toggle() {
         #if SELFTEST
-        if let f = SelfTest.shared { floater.float(); f.start(); return }
+        if let f = SelfTest.shared { floater.float(awake: ProcessInfo.processInfo.environment["SOUND"] != nil); f.start(floater); return }
         #endif
-        let stop = reading
-        if stop { floater.land() } else { floater.float() }
-        if let grab, !saved.bool(forKey: "addon") { stop ? grab.stop() : grab.start(from: self) } else { broadcast() }
+        let stop = reading, direct = grab != nil && !saved.bool(forKey: "addon")
+        if stop { floater.land() } else { floater.float(awake: !direct) }
+        if direct, let grab { stop ? grab.stop() : grab.start(from: self) } else { broadcast() }
     }
     /// Opens the system's screen recording sheet with this app's add-on already chosen.
     private func broadcast() {

@@ -34,7 +34,7 @@ jobs:
           export TEST_RUNNER_SCENES="$PWD/Tests/scenes"
           D=$(xcrun simctl list devices available | grep -oE '${{ matrix.device }} \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl list devices available | grep "$D"
           xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination "platform=iOS Simulator,id=$D" -derivedDataPath build -resultBundlePath out.xcresult ${{ matrix.only }} \
-            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O -retry-tests-on-failure -test-iterations 2 test | grep -E 'error|RESULT|SCREEN|Test Case|Failing|TEST|\*\*|Assert|PIP' | grep -vE 'invalidDigitCount|builtin-|ProcessSuspension|makeImagePlus' | head -80
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O -test-timeouts-enabled YES -maximum-test-execution-time-allowance 420 test | grep -E 'error|RESULT|SCREEN|Test Case|Failing|TEST|\*\*|Assert|PIP' | grep -vE 'invalidDigitCount|builtin-|ProcessSuspension|makeImagePlus' | head -80
       - name: Pictures
         if: always()
         run: |
