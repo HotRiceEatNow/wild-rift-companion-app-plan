@@ -14,20 +14,27 @@ jobs:
       matrix:
         include:
           # Reads the screen inside the app on iOS 27, and with the recording add-on before that.
-          - { runner: xcode-27, title: iPhone app build, flags: '' }
+          - { runner: xcode-27, title: iPhone app build }
           # Easier to get a machine for, but always uses the recording add-on.
-          - { runner: macos-26, title: iPhone app build 26, flags: 'OTHER_LDFLAGS=$(inherited)' }
+          - { runner: macos-26, title: iPhone app build 26 }
     concurrency: { group: 'build-${{ matrix.runner }}', cancel-in-progress: true }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
-      - run: xcodebuild -version; cd ios && xcodegen generate
+      - name: Make the project
+        run: |
+          xcodebuild -version; cd ios
+          # Xcode before 27 doesn't have ScreenCaptureKit for iOS.
+          if [ ! -d "$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/ScreenCaptureKit.framework" ]; then
+            sed -i '' 's/, "OTHER_LDFLAGS\[sdk=iphoneos\*\]": "[^"]*"//' project.yml; echo "Building without ScreenCaptureKit"
+          fi
+          grep PRODUCT_BUNDLE_IDENTIFIER project.yml | head -1; xcodegen generate
       - name: Build
         run: |
           cd ios && set -o pipefail
-          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO '${{ matrix.flags || 'CODE_SIGNING_REQUIRED=NO' }}' build > build.log 2>&1 || { grep -E 'error|ld:|Undefined' build.log | grep -v builtin- | sort -u | cut -c1-400 | head -40; exit 1; }
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E 'error|ld:|Undefined' build.log | grep -v builtin- | sort -u | cut -c1-400 | head -40; exit 1; }
           grep -E 'warning: |BUILD' build.log | grep -v builtin- | sort -u | cut -c1-300 | head -20
       - name: Pack
         run: |
