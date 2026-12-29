@@ -107,9 +107,14 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     // MARK: Reading
 
+    private let gate = NSLock(); private var waiting = false
     /// Called for every frame, from any thread. Frames that arrive while one is being read are skipped.
     private func take(_ f: Frame) {
+        // A frame is about 2 MB, so never let them queue up while the app is held up.
+        gate.lock(); let full = waiting; waiting = true; gate.unlock()
+        if full { return }
         DispatchQueue.main.async { [self] in
+            gate.lock(); waiting = false; gate.unlock()
             last = Date(); frames += 1
             if saved.bool(forKey: "keep"), last.timeIntervalSince(lastSave) > 4 { lastSave = last; save(f) }
             // With nothing to read, such as during a match, look every four seconds instead of twice a second.
