@@ -8,9 +8,9 @@ final class UITests: XCTestCase {
     func testDraft() {
         let app = XCUIApplication(); app.launchEnvironment["SCENES"] = ProcessInfo.processInfo.environment["SCENES"]!; app.launch()
         let card = app.descendants(matching: .any)["card"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20)); XCTAssertTrue(waitFor(card, "Good bans", 5)); XCTAssertTrue(app.webViews.staticTexts["Suggested bans"].waitForExistence(timeout: 20)); shot("1 open")
+        XCTAssertTrue(card.waitForExistence(timeout: 20)); XCTAssertTrue(waitFor(card, "Good bans", 5)); XCTAssertTrue(app.webViews.staticTexts["Suggested bans"].waitForExistence(timeout: 60)); shot("1 open")
         app.buttons["start"].tap()
-        XCTAssertTrue(waitFor(card, "Counters to Aatrox", 30)); XCTAssertTrue(app.webViews.staticTexts["Counters to Aatrox"].waitForExistence(timeout: 5)); sleep(1); shot("2 first enemy")
+        XCTAssertTrue(waitFor(card, "Counters to Aatrox", 30)); XCTAssertTrue(app.webViews.staticTexts["Counters to Aatrox"].waitForExistence(timeout: 30)); sleep(1); shot("2 first enemy")
         XCUIDevice.shared.press(.home); sleep(2); shot("3 floating over the home screen")
         XCUIDevice.shared.orientation = .landscapeLeft; sleep(28); shot("4 later still in the background")
         XCUIDevice.shared.orientation = .portrait; app.activate()

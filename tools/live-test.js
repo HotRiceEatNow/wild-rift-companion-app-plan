@@ -32,4 +32,7 @@ o=Live.edit(page({user:true})); assert.equal(o.card.mode,'wait'); assert.equal(s
 Live.flip(true); assert.deepEqual(ids(see(['aatrox'],['jinx'],2).draft.enemy),['aatrox']); Live.flip(false);
 // every lane, every champion as opponent gives a card without errors
 for(const lane of Draft.LANES){Live.edit(page({lane}));for(const c of champs){Live.reset();const k=see([],[c.id],2).card;assert(k.items.length>=1&&k.items.length<=5,c.id+lane);for(const x of k.items)assert(x.name&&!/undefined|NaN/.test(JSON.stringify(x)));}}
+// every team label the engine can give has a short form that fits the floating window
+const long=[...fs.readFileSync(dir+'engine.js','utf8').matchAll(/\b(?:add|foe)\([\d.]+(?: \* sure)?, (?:'[^']*'|`[^`]*`), '([^']*)', id =>/g)].map(m=>m[1]),src=fs.readFileSync(dir+'live.js','utf8');
+assert.equal(long.length,10);for(const l of long){const m=src.split(`'${l}': '`)[1]?.split("'")[0];assert(m,`no short label for ${l}`);assert(m.length<=13,m);}
 console.log('live reading checks passed',pc.length?'':'(without counters.json)');

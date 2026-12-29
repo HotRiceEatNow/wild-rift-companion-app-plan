@@ -46,6 +46,8 @@ function edit(p) {
   return { draft: draft(), card: card() };
 }
 
+// The floating window is small, so its labels are too.
+const SHORT = { 'Adds a tank': '+tank', 'Adds crowd control': '+CC', 'Can start fights': '+engage', 'Adds magic damage': '+magic', 'Adds physical damage': '+AD', 'Kills tanks': 'anti-tank', 'Stops their assassins': 'anti-assassin', 'Dives their back line': 'dives carries', 'Strong against physical damage': 'anti-AD', 'Strong against magic damage': 'anti-magic' };
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 function card() {
   const d = draft(), S = { ...d, lane: page.lane, poolOnly: page.poolOnly, notes: page.notes, pool: new Set(page.pool) }, name = id => D.get(id).name, lane = D.LANE_NAME[page.lane];
@@ -59,7 +61,7 @@ function card() {
   return {
     mode: 'picks', title: p.opp ? `Counters to ${name(p.opp)}` : `Picks for ${lane}`,
     note: odds ? `Your ${name(d.me)} wins ${odds.rate.toFixed(0)}% into ${name(p.opp)}` : need.length ? `Team needs ${list(need)}` : p.opp ? 'From PC matchups' : `Enemy ${lane} not shown yet`,
-    items: p.list.map(r => ({ img: D.get(r.id).img, name: name(r.id), big: r.rate !== null ? r.rate.toFixed(0) + '%' : '', tag: r.why.find(w => w.k === 'team')?.t.replace(/^Adds (a )?/, '+').replace('crowd control', 'CC').replace('magic damage', 'magic').replace('physical damage', 'AD') || '' })),
+    items: p.list.map(r => ({ img: D.get(r.id).img, name: name(r.id), big: r.rate !== null ? r.rate.toFixed(0) + '%' : '', tag: SHORT[r.why.find(w => w.k === 'team')?.t] || '' })),
   };
 }
 globalThis.Live = { setup, see, edit, card, draft, flip: on => { page.flip = !!on; reset(); }, reset };
