@@ -25,7 +25,13 @@ The app in `ios/` fills in the draft by itself. It reads the screen during champ
 - **iOS 27 and later:** the app reads the screen directly.
 - **iOS 16 to 26:** a screen recording add-on passes two small frames a second to the app.
 
-GitHub builds it on every push to the `ios-app` branch. To get a copy to install, build the counters (see below), then run:
+GitHub builds it when the app or page changes on the `ios-app` branch. To get a copy to install, build the counters (see below), then run this for iOS 16 to 26:
+
+```bash
+sh tools/ipa.sh DraftHelper.ipa "iPhone app build 26"
+```
+
+For iOS 27, use this instead. That build waits longer for a Mac on GitHub:
 
 ```bash
 sh tools/ipa.sh
@@ -37,7 +43,7 @@ sh tools/ipa.sh
 | --- | --- |
 | `ios/App/Reader.swift` | Finds and recognises portraits. It works out the column positions itself |
 | `ios/App/Grab.swift`, `ios/Capture/` | Get the screen on iOS 27 and on older versions |
-| `ios/App/Floater.swift` | Draws the floating window |
+| `ios/App/Floater.swift` | Shows the floating window, and keeps the app awake while the add-on is recording |
 | `site/live.js` | Turns what was read into a draft and into the window's text |
 | `ios/Tests/scenes/` | Generated draft screens used by the tests. They are not real screenshots |
 
@@ -77,7 +83,7 @@ node tools/app-page-test.js
 mkdir -p screenshots && node tools/ui-test.js site screenshots
 ```
 
-The last two need Playwright with Chromium. The app's own tests run on GitHub.
+The last two need Playwright with Chromium. The app's own tests run on GitHub: on iOS 26 with every change to the app, and on iOS 27 only when started by hand, because that simulator often doesn't finish starting there.
 
 ## Refresh the data
 

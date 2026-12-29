@@ -10,7 +10,7 @@ Something like Porofessor for Wild Rift, for one person's own use on iPhone and 
 ## What shaped it
 
 - No public Riot API for Wild Rift was found, so other players' ranks and history can't be shown.
-- iOS doesn't let an app draw over a game, but it does let one float video. The iPhone and iPad app draws its suggestions as video frames in that window.
+- iOS doesn't let an app draw over a game, but it does let one float a video call window. The iPhone and iPad app shows its suggestions in that window.
 - Tapping in nine champions during a live draft is too slow, so the app reads them from the screen. The web page stays for looking things up and fixing mistakes.
 - Riot's third-party policy objects to tools that reveal hidden information, act for the player or draw conclusions during gameplay. Only search excerpts of it were read, and no rule specific to Wild Rift was found. Neither the page nor the app touches the game. The app reads only what is on screen, and is meant for the draft only.
 
@@ -37,7 +37,11 @@ Limits of the current data (collected 28 December 2026):
 
 ## Status
 
-Version 2 is built and passes its tests in Chromium. It opens in the ban phase, has search over every champion and a lookup sidebar. It hasn't been tested on a real iPhone or iPad.
+- **Page:** built, and passes its tests in Chromium. It opens in the ban phase, and has search over every champion and a lookup sidebar.
+- **App, iOS 16 to 26:** built, and passes its tests on simulated iPhones and iPads with iOS 26. The floating window could only be tested on the iPad, because iPhone simulators don't support it. After a long ban phase, the first pick shows within 5 seconds.
+- **App, iOS 27:** builds, but has no full pass. The simulator didn't finish starting within 18 minutes on GitHub's Macs, even without the app. Reading the screen directly has never been run, because simulators don't support it.
+
+Nothing has been tested on a real iPhone or iPad, or with Wild Rift itself.
 
 ## Reading the screen
 
@@ -45,6 +49,7 @@ Version 2 is built and passes its tests in Chromium. It opens in the ban phase, 
 2. Compare the fine detail of each with all 144 icons. A match needs a score of at least 0.6 and a clear lead over the next champion.
 3. Keep those that form a column at one size, then scan that column closely. Later frames only scan the known columns.
 4. A champion counts after two frames, and is dropped if it disappears for four while the rest of its column is still visible.
+5. The app looks twice a second. After 40 looks with nothing to read, it slows down to every 2 seconds before a draft and every 4 during a match.
 
 **Not known yet:** what champion select really looks like to this reader. It has only been tested on generated screens, which assume square or round champion icons in a column on each side, with your team on the left. If the game shows splash art instead, the reader needs different pictures to compare with. Bans aren't read.
 
