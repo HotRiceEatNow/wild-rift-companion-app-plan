@@ -5,9 +5,7 @@ on:
     paths: ['ios/**', 'site/**', '.github/workflows/ios26.yml']
 concurrency: { group: ios26, cancel-in-progress: true }
 permissions:
-  contents: write        # test pictures go to a private draft release
-env:
-  GH_TOKEN: ${{ github.token }}
+  contents: read
 jobs:
   test:
     strategy:
@@ -40,6 +38,6 @@ jobs:
         run: |
           cd ios && xcrun xcresulttool export attachments --path out.xcresult --output-path shots || true
           (cd shots && python3 -c "import json,os;[os.rename(a['exportedFileName'],a['suggestedHumanReadableName'].split('_')[0].replace(' ','-')+'.png') for t in json.load(open('manifest.json')) for a in t['attachments'] if a['exportedFileName'].endswith('.png')]"; ls)
-          zip -qr shots-${{ matrix.name }}.zip shots
-          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="iPhone app test ${{ matrix.name }}")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
-          gh release create "test-${{ matrix.name }}-$GITHUB_RUN_ID" --draft --title 'iPhone app test ${{ matrix.name }}' --notes 'Test pictures.' shots-${{ matrix.name }}.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures ${{ matrix.name }}', path: ios/shots, retention-days: 14 }

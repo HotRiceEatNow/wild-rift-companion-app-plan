@@ -4,9 +4,7 @@ on:
     branches: [ios-app]
     paths: ['ios/App/**', 'ios/Shared/**', 'ios/Capture/**', 'ios/project.yml', 'site/**', '.github/workflows/build.yml']
 permissions:
-  contents: write        # the app file goes to a private draft release
-env:
-  GH_TOKEN: ${{ github.token }}
+  contents: read
 jobs:
   build:
     strategy:
@@ -43,5 +41,5 @@ jobs:
           mkdir -p out/Payload && cp -R $A out/Payload/ && cd out
           ls Payload/DraftHelper.app Payload/DraftHelper.app/PlugIns Payload/DraftHelper.app/site
           zip -qry DraftHelper.ipa Payload && ls -la DraftHelper.ipa
-          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="${{ matrix.title }}")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
-          gh release create "app-${{ matrix.runner }}-$GITHUB_RUN_ID" --draft --title '${{ matrix.title }}' --notes 'Unsigned build.' DraftHelper.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.title }}', path: out/DraftHelper.ipa, retention-days: 14 }
