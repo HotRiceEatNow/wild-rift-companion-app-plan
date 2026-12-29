@@ -21,7 +21,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let saved = UserDefaults.standard, work = DispatchQueue(label: "read", qos: .userInitiated), inbox = Inbox()
     private var brain: Brain!, reader: Reader!, icons: Frame!, floater: Floater!, web: WKWebView!
     private let start = UIButton(type: .system), more = UIButton(type: .system), status = UILabel()
-    private var busy = false, frames = 0, quiet = 0, last = Date.distantPast, lastSave = Date.distantPast, watch: Timer?
+    private var busy = false, frames = 0, pace = Pace(), over = false, last = Date.distantPast, lastSave = Date.distantPast, watch: Timer?
     private lazy var grab: Grab? = Grab.make()                // iOS 27 and later read the screen without the add-on
 
     override func viewDidLoad() {
@@ -117,16 +117,15 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             gate.lock(); waiting = false; gate.unlock()
             last = Date(); frames += 1
             if saved.bool(forKey: "keep"), last.timeIntervalSince(lastSave) > 4 { lastSave = last; save(f) }
-            // With nothing to read, such as during a match, look every four seconds instead of twice a second.
-            guard !busy, quiet < 40 || frames % 8 == 0 else { return }
+            guard !busy, pace.due(match: over) else { return }
             busy = true
             let r = reader!
-            work.async { let look = r.look(f); DispatchQueue.main.async { self.busy = false; self.quiet = look.count > 0 ? 0 : self.quiet + 1; self.use(look) } }
+            work.async { let look = r.look(f); DispatchQueue.main.async { self.busy = false; self.pace.quiet = look.count > 0 ? 0 : self.pace.quiet + 1; self.use(look) } }
         }
     }
     private func use(_ look: Reader.Look) {
         guard let r = brain.see(look) else { return }
-        floater.show(r.card)
+        over = r.over; floater.show(r.card)
         if r.changed { web.evaluateJavaScript("liveDraft(\(brain.draft))"); refresh() }
     }
 

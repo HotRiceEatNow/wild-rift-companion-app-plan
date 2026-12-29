@@ -36,10 +36,10 @@ final class Brain {
     private func reply(_ s: String?) -> Reply? { s.flatMap { try? JSONDecoder().decode(Reply.self, from: Data($0.utf8)) } }
     private func side(_ h: [Reader.Hit]) -> [[String: Any]] { h.map { ["id": $0.id, "y": $0.y] } }
 
-    func see(_ look: Reader.Look, now: Date = Date()) -> (changed: Bool, card: Card)? {
+    func see(_ look: Reader.Look, now: Date = Date()) -> (changed: Bool, over: Bool, card: Card)? {
         guard let d = try? JSONSerialization.data(withJSONObject: ["left": side(look.left), "right": side(look.right)]),
               let r = reply(call("see", [String(decoding: d, as: UTF8.self), String(Int(now.timeIntervalSince1970 * 1000))])) else { return nil }
-        return (r.changed ?? false, r.card)
+        return (r.changed ?? false, r.over ?? false, r.card)
     }
     func edit(_ page: String) -> Card? { reply(call("edit", [page]))?.card }
     func flip(_ on: Bool) { call("flip", [on ? "true" : "false"]) }

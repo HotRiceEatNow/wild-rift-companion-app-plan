@@ -31,6 +31,18 @@ final class Tests: XCTestCase {
         XCTAssertEqual(wrong, 0); XCTAssertLessThanOrEqual(missed, 1)
     }
 
+    /// The first pick must show up soon after a long ban phase, however many empty looks came before it.
+    func testFirstPickIsNotLate() {
+        let empty = frame("step0.jpg"), pick = frame("step1.jpg"), b = Self.brain; var waits: [Double] = []
+        for before in 0..<10 {
+            let r = Reader(ids: b.ids, icons: Self.icons); for _ in 0..<before { XCTAssertEqual(r.look(empty).count, 0) }
+            var p = Pace(), n = 0; p.quiet = 40; b.reset()
+            while n < 60 { n += 1; if p.due(match: false) { let l = r.look(pick); p.quiet = l.count > 0 ? 0 : p.quiet + 1; if b.see(l)?.card.mode == "picks" { break } } }
+            waits.append(Double(n) / 2)
+        }
+        b.reset(); print("RESULT first pick after a long ban phase shows after \(waits) s"); XCTAssertLessThanOrEqual(waits.max()!, 5)
+    }
+
     /// Every buffer type and orientation that recording may deliver must give the same upright picture.
     func testEveryScreenFormat() {
         let f = frame("step5.jpg"), want = Self.scenes.last!

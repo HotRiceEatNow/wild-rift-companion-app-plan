@@ -1,6 +1,18 @@
 import Accelerate
 import UIKit
 
+/// How often to look: at every frame while picks come in, and less often once there has been nothing to read for 40 looks.
+struct Pace {
+    var quiet = 0
+    private var skipped = 0
+    /// Frames come twice a second. That makes it every 2 seconds before a draft, so the first pick isn't late, and every 4 during a match.
+    mutating func due(match: Bool) -> Bool {
+        skipped += 1
+        guard quiet < 40 || skipped >= (match ? 8 : 4) else { return false }
+        skipped = 0; return true
+    }
+}
+
 /// Finds champion portraits down the left and right edges of the screen, without knowing the exact layout.
 /// 1. Slide a small window over both edges at ten sizes and keep places that look like some champion.
 /// 2. Compare the fine detail of each place with every champion's icon.
@@ -55,13 +67,14 @@ final class Reader {
     func look(_ frame: Frame) -> Look {
         looks += 1
         let upright = frame.width >= frame.height ? frame : frame.turned(1)
-        let f = turn == 0 ? upright : upright.turned(2), t = Table(f)
+        // The reported orientation can be half a turn off. After a miss, try the other way up now and then, and keep whichever works.
+        let other = misses % 5 == 4, way = other ? 1 - turn : turn, t = Table(way == 0 ? upright : upright.turned(2))
         // Once the columns are known only they are scanned, with a full search now and then.
-        if columns.left != nil || columns.right != nil, looks % 8 != 0 {
+        if !other, columns.left != nil || columns.right != nil, looks % 8 != 0 {
             let r = known(t); if r.count > 0 { misses = 0; return r }
         }
         let r = search(t, looks)
-        if r.count > 0 { misses = 0 } else { misses += 1; if misses % 3 == 0 { turn = 1 - turn } }   // maybe it is upside down
+        if r.count > 0 { misses = 0; turn = way } else { misses += 1 }
         return r
     }
 
