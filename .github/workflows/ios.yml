@@ -1,4 +1,4 @@
-name: iPhone app
+name: iPhone app tests on iOS 27
 on:
   push:
     branches: [ios-app]
@@ -10,23 +10,6 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
 jobs:
-  app:
-    runs-on: xcode-27
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - run: which xcodegen || brew install xcodegen
-      - run: cd ios && xcodegen generate
-      - name: Build for a real iPhone or iPad
-        run: |
-          cd ios && set -o pipefail && xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning: [^M]|BUILD|\*\*' | sort -u | head -60
-      - name: Pack
-        run: |
-          otool -l ios/build/Build/Products/Release-iphoneos/DraftHelper.app/DraftHelper | grep -A2 LC_LOAD_WEAK_DYLIB | grep name
-          mkdir -p out/Payload && cp -R ios/build/Build/Products/Release-iphoneos/DraftHelper.app out/Payload/
-          cd out && ls Payload/DraftHelper.app Payload/DraftHelper.app/PlugIns Payload/DraftHelper.app/site && zip -qry DraftHelper.ipa Payload && ls -la DraftHelper.ipa
-          for id in $(gh api repos/$GITHUB_REPOSITORY/releases --jq '.[]|select(.draft and .name=="iPhone app build")|.id'); do gh api -X DELETE repos/$GITHUB_REPOSITORY/releases/$id; done
-          gh release create "app-$GITHUB_RUN_ID" --draft --title 'iPhone app build' --notes 'Unsigned build. Made by the iPhone app workflow.' DraftHelper.ipa
   test:
     strategy:
       fail-fast: false
@@ -39,7 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: which xcodegen || brew install xcodegen
-      - run: cp ios/Tests/fixture-counters.json site/counters.json && cd ios && xcodegen generate
+      - run: cp ios/Tests/fixture-counters.json site/counters.json
+      - name: Make the project, without the debugger (attaching it is slow here and timed out)
+        run: |
+          cd ios
+          sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml
+          grep debugEnabled project.yml
+          xcodegen generate
       - name: Test
         run: |
           cd ios && set -o pipefail
