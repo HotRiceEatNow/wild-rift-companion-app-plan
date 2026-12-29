@@ -1,0 +1,37 @@
+name: Side by side on iOS 26
+on:
+  push:
+    branches: [ios-27-check]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone-v2, app: 'ae63b93', device: 'iPhone 17' }
+          - { name: phone-newest, app: '', device: 'iPhone 17' }
+          - { name: tablet-v2, app: 'ae63b93', device: 'iPad mini \(A17 Pro\)' }
+          - { name: tablet-newest, app: '', device: 'iPad mini \(A17 Pro\)' }
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: "[ -z '${{ matrix.app }}' ] || git checkout ${{ matrix.app }} -- ios/App; git status --short"
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodebuild -version; cp ios/Tests/fixture-counters.json site/counters.json
+      - name: Make the project, without the debugger (attaching it is slow here and timed out)
+        run: |
+          cd ios
+          sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml
+          grep debugEnabled project.yml
+          xcodegen generate
+      - name: Test
+        run: |
+          cd ios && set -o pipefail
+          export TEST_RUNNER_SCENES="$PWD/Tests/scenes"
+          D=$(xcrun simctl list devices available | grep -oE '${{ matrix.device }} \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl list devices available | grep "$D"
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination "platform=iOS Simulator,id=$D" -derivedDataPath build -resultBundlePath out.xcresult -only-testing:UITests -test-iterations 2 \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O -test-timeouts-enabled YES -maximum-test-execution-time-allowance 420 test | grep -E 'error|RESULT|SCREEN|Test Case|Failing|TEST|\*\*|Assert|PIP' | grep -vE 'invalidDigitCount|builtin-|ProcessSuspension|makeImagePlus' | head -80
