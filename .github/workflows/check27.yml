@@ -12,42 +12,57 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: new, ref: '', debugger: false }
-          - { name: new-debugger, ref: '', debugger: true }
-          - { name: old, ref: 392b89b, debugger: false }      # passed on iOS 27 with the debugger
+          - { name: tablet, ref: '', device: iPad mini (A17 Pro) }
+          - { name: phone, ref: '', device: iPhone 17 }
+          - { name: old-tablet, ref: 392b89b57b71dadf55c505b08387eac7d7a4ecd4, device: iPad mini (A17 Pro) }
     runs-on: xcode-27
-    timeout-minutes: 32
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ matrix.ref }}', fetch-depth: 0 }
+        with: { ref: '${{ matrix.ref }}' }
       - run: which xcodegen || brew install xcodegen
       - name: Make the project
         run: |
           cp ios/Tests/fixture-counters.json site/counters.json; cd ios
-          [ ${{ matrix.debugger }} = true ] || sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml
-          grep 'test: {' project.yml; xcodegen generate
+          sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml
+          grep debugEnabled project.yml; xcodegen generate
       - name: Report progress
         run: |
           cat > /tmp/watch.sh <<'S'
-          id=$(gh api -X POST repos/$GITHUB_REPOSITORY/releases -f tag_name=check-$1-$GITHUB_RUN_ID -F draft=true -f name="iPhone app check $1" -f body=start --jq .id)
+          id=$(gh api -X POST repos/$GITHUB_REPOSITORY/releases -f tag_name=check-$1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT -F draft=true -f name="iPhone app check $1" -f body=start --jq .id)
           while true; do
-            { echo "--- $(date -u +%T) $(cat /tmp/phase 2>/dev/null) load $(sysctl -n vm.loadavg)"; memory_pressure -Q | tail -1; sysctl -n vm.swapusage; ps -Aceo rss,pcpu,comm -r | head -5; ps -Aceo rss,pcpu,comm -m | head -5; grep -aE 'RESULT|Test Case|error:' /tmp/test.log 2>/dev/null | tail -4 | cut -c1-200; } >> /tmp/watch.log 2>&1
-            tail -c 90000 /tmp/watch.log > /tmp/body; gh api -X PATCH repos/$GITHUB_REPOSITORY/releases/$id -F body=@/tmp/body > /dev/null; sleep 20
+            { echo "--- $(date -u +%T) $(cat /tmp/phase 2>/dev/null) load $(sysctl -n vm.loadavg) cpus $(sysctl -n hw.ncpu) processes $(ps -Ae | wc -l)"; ps -Aceo pcpu,comm -r | sed -n 2,4p; grep -a DraftHelper <(ps -Aceo pcpu,rss,comm); } >> /tmp/watch.log 2>/dev/null
+            { grep -aE 'RESULT|Test Case|error:' /tmp/test.log 2>/dev/null | cut -c1-260 | head -60; tail -c 70000 /tmp/watch.log; } > /tmp/body
+            gh api -X PATCH repos/$GITHUB_REPOSITORY/releases/$id -F body=@/tmp/body > /dev/null; sleep 15
           done
           S
           nohup bash /tmp/watch.sh ${{ matrix.name }} > /dev/null 2>&1 &
       - name: Build
-        timeout-minutes: 10
+        timeout-minutes: 8
         run: |
           echo building > /tmp/phase; cd ios
-          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=27.0' -derivedDataPath build 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O build-for-testing > /tmp/build.log 2>&1 || { grep -E 'error' /tmp/build.log | grep -v builtin- | head -20; exit 1; }
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.0' -derivedDataPath build 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O build-for-testing > /tmp/build.log 2>&1 || { grep -E 'error' /tmp/build.log | grep -v builtin- | head -20; exit 1; }
+      - name: Start the simulator and wait until it is quiet, before the app is installed
+        timeout-minutes: 18
+        run: |
+          echo settling > /tmp/phase
+          U=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in d.items() if k.endswith('iOS-27-0') for x in v if x['name']=='${{ matrix.device }}'][0])")
+          xcrun simctl boot $U || true; xcrun simctl bootstatus $U -b | tail -2
+          N=$(sysctl -n hw.ncpu); T=$(date +%s); top=0
+          while true; do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $L -gt $top ] && top=$L; S=$(( $(date +%s) - T )); [ $S -gt 60 ] && [ $L -lt $((N * 3)) ] && break; [ $S -gt 900 ] && break; sleep 5; done
+          echo "without the app: highest load $top, $L after $S s, $N cpus" | tee /tmp/settled
       - name: Test
-        timeout-minutes: 14
+        timeout-minutes: 15
         run: |
           echo testing > /tmp/phase; cd ios; export TEST_RUNNER_SCENES="$PWD/Tests/scenes"
-          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=27.0' -derivedDataPath build -only-testing:UITests test-without-building > /tmp/test.log 2>&1; R=$?
-          grep -E 'RESULT|Test Case|error:' /tmp/test.log | cut -c1-300 | head -60; exit $R
-      - name: Progress log
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.0' -derivedDataPath build -resultBundlePath out.xcresult -only-testing:UITests test-without-building > /tmp/test.log 2>&1 & P=$!
+          for i in $(seq 1 78); do kill -0 $P 2>/dev/null || break; sleep 10; done
+          if kill -0 $P 2>/dev/null; then echo 'error: stopped after 13 minutes' >> /tmp/test.log; kill -INT $P; sleep 15; kill -9 $P 2>/dev/null; R=1; else wait $P; R=$?; fi
+          cat /tmp/settled; grep -E 'RESULT|Test Case|error:' /tmp/test.log | cut -c1-300 | head -60; exit $R
+      - name: Pictures
         if: always()
-        timeout-minutes: 2
-        run: echo finishing > /tmp/phase; tail -c 20000 /tmp/watch.log
+        timeout-minutes: 4
+        run: |
+          echo finishing > /tmp/phase; cat /tmp/settled; sleep 16; cd ios; xcrun xcresulttool export attachments --path out.xcresult --output-path shots || exit 0
+          (cd shots && rm -f *.mp4 && python3 -c "import json,os;[os.rename(a['exportedFileName'],a['suggestedHumanReadableName'].split('_')[0].replace(' ','-')+'.png') for t in json.load(open('manifest.json')) for a in t['attachments'] if a['exportedFileName'].endswith('.png')]"; ls)
+          zip -qr shots.zip shots; gh release create "check-shots-${{ matrix.name }}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --title 'iPhone app check shots ${{ matrix.name }}' --notes 'Test pictures.' shots.zip
