@@ -1,0 +1,53 @@
+name: iPhone app iOS 27 check
+on:
+  push:
+    branches: [ios-27-check]
+permissions:
+  contents: write        # progress goes to private draft releases
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: new, ref: '', debugger: false }
+          - { name: new-debugger, ref: '', debugger: true }
+          - { name: old, ref: 392b89b, debugger: false }      # passed on iOS 27 with the debugger
+    runs-on: xcode-27
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}', fetch-depth: 0 }
+      - run: which xcodegen || brew install xcodegen
+      - name: Make the project
+        run: |
+          cp ios/Tests/fixture-counters.json site/counters.json; cd ios
+          [ ${{ matrix.debugger }} = true ] || sed -i '' 's/test: { config: Debug,/test: { debugEnabled: false, config: Debug,/' project.yml
+          grep 'test: {' project.yml; xcodegen generate
+      - name: Report progress
+        run: |
+          cat > /tmp/watch.sh <<'S'
+          id=$(gh api -X POST repos/$GITHUB_REPOSITORY/releases -f tag_name=check-$1-$GITHUB_RUN_ID -F draft=true -f name="iPhone app check $1" -f body=start --jq .id)
+          while true; do
+            { echo "--- $(date -u +%T) $(cat /tmp/phase 2>/dev/null) load $(sysctl -n vm.loadavg)"; memory_pressure -Q | tail -1; sysctl -n vm.swapusage; ps -Aceo rss,pcpu,comm -r | head -5; ps -Aceo rss,pcpu,comm -m | head -5; grep -aE 'RESULT|Test Case|error:' /tmp/test.log 2>/dev/null | tail -4 | cut -c1-200; } >> /tmp/watch.log 2>&1
+            tail -c 90000 /tmp/watch.log > /tmp/body; gh api -X PATCH repos/$GITHUB_REPOSITORY/releases/$id -F body=@/tmp/body > /dev/null; sleep 20
+          done
+          S
+          nohup bash /tmp/watch.sh ${{ matrix.name }} > /dev/null 2>&1 &
+      - name: Build
+        timeout-minutes: 10
+        run: |
+          echo building > /tmp/phase; cd ios
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=27.0' -derivedDataPath build 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SELFTEST' SWIFT_OPTIMIZATION_LEVEL=-O build-for-testing > /tmp/build.log 2>&1 || { grep -E 'error' /tmp/build.log | grep -v builtin- | head -20; exit 1; }
+      - name: Test
+        timeout-minutes: 14
+        run: |
+          echo testing > /tmp/phase; cd ios; export TEST_RUNNER_SCENES="$PWD/Tests/scenes"
+          xcodebuild -project DraftHelper.xcodeproj -scheme DraftHelper -destination 'platform=iOS Simulator,name=iPad mini (A17 Pro),OS=27.0' -derivedDataPath build -only-testing:UITests test-without-building > /tmp/test.log 2>&1; R=$?
+          grep -E 'RESULT|Test Case|error:' /tmp/test.log | cut -c1-300 | head -60; exit $R
+      - name: Progress log
+        if: always()
+        timeout-minutes: 2
+        run: echo finishing > /tmp/phase; tail -c 20000 /tmp/watch.log
